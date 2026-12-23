@@ -22,8 +22,8 @@ export type Control =
   | { type: 'keywords'; key: string; label: string; placeholder: string }
   | { type: 'length'; minKey: string; maxKey: string; label: string }
   | { type: 'manage-groups' }
-  /** Swatch-card radiogroup over `THEMES`; stores the theme id. */
-  | { type: 'themes'; key: string; label: string }
+  /** Appearance mode plus a theme per mode (ThemeEditor); stores the whole config. */
+  | { type: 'theme-editor' }
   /** Today / This week from the watch-time log. */
   | { type: 'watch-stats' };
 
@@ -215,9 +215,9 @@ export const CATALOG: CatalogSection[] = [
       {
         id: 'theme',
         name: 'Theme',
-        desc: 'Recolor YouTube: palette, font and corners.',
+        desc: 'Recolor YouTube, with its own pick for light and dark mode.',
         icon: 'M12 3a9 9 0 0 0 0 18c1 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.6-9-7.6zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
-        controls: [{ type: 'themes', key: 'preset', label: 'Theme' }],
+        controls: [{ type: 'theme-editor' }],
       },
     ],
   },

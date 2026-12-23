@@ -12,7 +12,7 @@
 Manifest V3 · Chrome 126+ · No account · No tracking
 
 <p align="center">
-  <img src="branding/screenshots/1-themes.png" alt="Terminal, Solarized, Sepia and Nord themes on Home and watch pages" width="49%">
+  <img src="branding/screenshots/1-themes.png" alt="Helm themes recoloring YouTube Home and watch pages" width="49%">
   <img src="branding/screenshots/2-custom-rows.png" alt="The Home grid at 4 and at 6 videos per row" width="49%">
   <img src="branding/screenshots/3-queue.png" alt="The queue panel next to a playing video" width="49%">
   <img src="branding/screenshots/4-popup.png" alt="The toolbar popup controlling playback and the queue" width="49%">
@@ -71,7 +71,7 @@ Every feature can be switched on or off, and configured, from the toolbar popup.
 |---|---|
 | **Transcript download** | Saves a video's transcript as `.txt` or `.srt`, or copies it. |
 | **Frame screenshot** | Saves the current frame as a PNG, with `S` or the camera button in the player. |
-| **Theme** | Recolors YouTube with a preset palette, font and corner radius: Nord, Rosé, Forest, Solarized, Sepia, OLED Black or Terminal. |
+| **Theme** | Recolors YouTube with a preset palette, font and corner radius: Pure, Nord, Tide, Forest, Paper, Ember, Rosé or Iris. Pick one theme for light mode and one for dark (or the same for both), and keep YouTube's Appearance or force light or dark. |
 
 ### Keyboard shortcuts
 

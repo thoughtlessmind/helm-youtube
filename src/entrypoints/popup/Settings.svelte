@@ -6,7 +6,7 @@
   import { saveFile } from '../../lib/download';
   import { sendToTab } from '../../lib/messages';
   import { KEY as GROUPS_KEY, withFavorites, type Group } from '../../features/channel-groups/store.svelte';
-  import { themeById } from '../../features/theme/themes';
+  import type { ThemeConfig } from '../../features/theme/themes';
   import {
     FEATURE_CONFIG_DEFAULTS,
     extensionEnabled,
@@ -16,7 +16,7 @@
     setFlag,
     type FeatureFlags,
   } from '../../lib/settings';
-  import ThemePicker from './ThemePicker.svelte';
+  import ThemeEditor from './ThemeEditor.svelte';
   import { fmtMin, focusTab, getLog, minutesOn, minutesOver, youtubeTabs, type Page, type WatchLog } from './lib';
 
   let { go, tab }: { go: (p: Page) => void; tab?: string } = $props();
@@ -87,6 +87,11 @@
     const next = { ...(await getConfig(id)), [key]: value };
     cfg[id] = next;
     await setConfig(id, next as never);
+  }
+
+  async function setTheme(next: ThemeConfig) {
+    cfg.theme = next as unknown as Cfg;
+    await setConfig('theme', next);
   }
 
   const minutes = (v: string) => Math.max(0, Math.floor(Number(v)) || 0);
@@ -285,12 +290,8 @@
                             {/each}
                           </div>
                         </div>
-                      {:else if c.type === 'themes'}
-                        <ThemePicker
-                          label={c.label}
-                          selected={themeById(String(val(f, c.key))).id}
-                          onpick={(id) => setOpt(f, c.key, id)}
-                        />
+                      {:else if c.type === 'theme-editor'}
+                        <ThemeEditor value={cfg.theme as unknown as ThemeConfig} onchange={setTheme} />
                       {:else if c.type === 'manage-groups'}
                         <div class="kv">
                           <span class="muted">{groupsLine}</span>
@@ -450,38 +451,6 @@
     flex-direction: column;
     gap: 12px;
     font-size: 13px;
-  }
-  .olab {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted);
-  }
-  .seg {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--bg);
-  }
-  .seg button {
-    flex: 1;
-    min-width: 0;
-    height: 30px;
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 500;
-    transition: background-color 0.15s ease, color 0.15s ease;
-  }
-  .seg button:hover {
-    color: var(--text);
-  }
-  .seg button[aria-pressed='true'] {
-    background: var(--ctl);
-    color: var(--ctl-on);
-    font-weight: 600;
   }
   .chk {
     display: flex;

@@ -552,3 +552,42 @@ button:disabled {
     transform: scaleY(0.7);
   }
 }
+
+/* Options-panel label, and a segmented control (one pressed button) under it. */
+.olab {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+/* --seg-bg: the track; the default suits a control on a panel (--s2) or sheet. */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--seg-bg, var(--bg));
+}
+.seg button {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.seg button:hover {
+  color: var(--text);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--ctl);
+  color: var(--ctl-on);
+  font-weight: 600;
+}

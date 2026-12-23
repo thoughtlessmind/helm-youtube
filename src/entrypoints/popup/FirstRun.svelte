@@ -1,11 +1,11 @@
 <script lang="ts">
   import { storage } from '#imports';
-  import { themeById, type Palette } from '../../features/theme/themes';
+  import { NO_THEME, slotTheme, YOUTUBE, type Mode, type ThemeConfig } from '../../features/theme/themes';
   import { ALL_FEATURES, type FeatureId } from '../../lib/feature-catalog';
   import { FEATURE_CONFIG_DEFAULTS, FEATURE_DEFAULTS, getConfig, getFlags, setFlag, type FeatureFlags } from '../../lib/settings';
   import { FIRST_RUN_KEY, SUGGESTIONS, openYouTube, saveTheme, type Page } from './lib';
   import Mark from './Mark.svelte';
-  import ThemePicker from './ThemePicker.svelte';
+  import ThemeEditor from './ThemeEditor.svelte';
 
   let { go }: { go: (p: Page) => void } = $props();
 
@@ -15,7 +15,9 @@
   let step = $state(0);
   let flags = $state<FeatureFlags>({});
   let rate = $state(FEATURE_CONFIG_DEFAULTS['playback-speed'].rate);
-  let preset = $state(FEATURE_CONFIG_DEFAULTS.theme.preset);
+  let themeCfg = $state<ThemeConfig>(FEATURE_CONFIG_DEFAULTS.theme);
+  /** The mode whose theme the editor shows; the preview draws that one. */
+  let editing = $state<Mode>();
   /** The popup sits over a YouTube tab, so a theme shows there as it's picked. */
   let onYouTube = $state(false);
   let ready = $state(false);
@@ -28,7 +30,7 @@
   ]).then(([f, s, t, tabs]) => {
     flags = f;
     rate = s.rate;
-    preset = t.preset;
+    themeCfg = t;
     onYouTube = !!tabs[0]?.url?.startsWith('https://www.youtube.com/');
     ready = true;
   });
@@ -74,22 +76,17 @@
     {
       title: 'Try a theme',
       sub: onYouTube
-        ? 'Recolor YouTube: palette, font and corners. Pick one and watch this tab change.'
-        : 'Recolor YouTube: palette, font and corners. Pick one to preview it.',
+        ? 'Recolor YouTube, with a theme for light mode and one for dark. Pick one and watch this tab change.'
+        : 'Recolor YouTube, with a theme for light mode and one for dark. Pick one to preview it.',
     },
     { title: 'Extras, when you want them', sub: 'Off for now. Turn one on here, or later in Settings.' },
   ]);
 
-  // The theme preview follows the device's light/dark, as YouTube does by default.
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const YOUTUBE: Record<'light' | 'dark', Palette> = {
-    light: { bg: '#fff', raised: '#fff', menu: '#fff', text: '#0f0f0f', textMuted: '#606060', outline: 'rgba(0,0,0,0.1)', additive: 'rgba(0,0,0,0.05)', accent: '#065fd4' },
-    dark: { bg: '#0f0f0f', raised: '#0f0f0f', menu: '#282828', text: '#f1f1f1', textMuted: '#aaa', outline: 'rgba(255,255,255,0.2)', additive: 'rgba(255,255,255,0.1)', accent: '#3ea6ff' },
-  };
+  // The preview draws the mode being edited: what that mode of YouTube will look like.
   const look = $derived.by(() => {
-    const t = flags.theme ? themeById(preset) : null;
-    const p = t ? ((dark ? t.dark : t.light) ?? t.light ?? t.dark)! : YOUTUBE[dark ? 'dark' : 'light'];
-    return { ...p, font: t?.font ?? 'Roboto, Arial, sans-serif', radius: t?.radius ?? 12 };
+    const mode = editing ?? 'light';
+    const t = flags.theme ? slotTheme(themeCfg[mode]) : null;
+    return { ...(t?.[mode] ?? YOUTUBE[mode]), font: t?.font ?? 'Roboto, Arial, sans-serif', radius: t?.radius ?? 12 };
   });
 
   async function toggle(id: FeatureId) {
@@ -97,10 +94,9 @@
     await setFlag(id, !!flags[id]);
   }
 
-  function pickTheme(id: string) {
-    flags.theme = id !== 'off';
-    if (flags.theme) preset = id;
-    void saveTheme(id);
+  function setTheme(next: ThemeConfig) {
+    themeCfg = next;
+    flags.theme = saveTheme(next);
   }
 
   /** Marks setup done and lands on YouTube (or the popup's main page when it's already there). */
@@ -174,7 +170,7 @@
             {/each}
           </div>
         </div>
-        <ThemePicker withOff selected={flags.theme ? preset : 'off'} onpick={pickTheme} />
+        <div class="themes"><ThemeEditor value={flags.theme ? themeCfg : NO_THEME} onchange={setTheme} bind:editing /></div>
         <p class="note">Change it any time from the theme button at the top of this popup.</p>
       {:else}
         <div class="list">
@@ -293,6 +289,11 @@
     font-size: 12px;
     line-height: 16px;
     color: var(--muted);
+  }
+
+  /* The editor sits on the page, not a panel: lift its segmented control off the background. */
+  .themes {
+    --seg-bg: var(--s1);
   }
 
   /* Theme preview: a scaled-down YouTube Home. */
