@@ -4,6 +4,7 @@
   import Main from './Main.svelte';
   import Settings from './Settings.svelte';
   import Stats from './Stats.svelte';
+  import Notes from './Notes.svelte';
   import FirstRun from './FirstRun.svelte';
 
   let page = $state<Page | null>(null);
@@ -21,6 +22,8 @@
   <Settings {go} tab={page.split(':')[1]} />
 {:else if page === 'stats'}
   <Stats {go} />
+{:else if page === 'notes'}
+  <Notes {go} />
 {:else if page === 'firstrun'}
   <FirstRun {go} />
 {/if}

@@ -10,7 +10,7 @@ export { fmtClock } from '../../lib/format';
 export { getLog, isoDate, logItem, type WatchLog } from '../../lib/yt/watch-tracker';
 
 /** `settings:<tab>` opens Settings on that tab. */
-export type Page = 'main' | 'settings' | `settings:${string}` | 'stats' | 'firstrun';
+export type Page = 'main' | 'settings' | `settings:${string}` | 'stats' | 'notes' | 'firstrun';
 
 export const FIRST_RUN_KEY = 'local:helm:first-run-seen' as const;
 

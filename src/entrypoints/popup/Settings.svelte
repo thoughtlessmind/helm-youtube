@@ -6,6 +6,7 @@
   import { saveFile } from '../../lib/download';
   import { sendToTab } from '../../lib/messages';
   import { KEY as GROUPS_KEY, withFavorites, type Group } from '../../features/channel-groups/store.svelte';
+  import { notesItem } from '../../lib/notes';
   import type { ThemeConfig } from '../../features/theme/themes';
   import {
     FEATURE_CONFIG_DEFAULTS,
@@ -30,6 +31,7 @@
   let cfg = $state<Record<string, Cfg>>({});
   let log = $state<WatchLog>({});
   let groupsLine = $state('');
+  let noteCount = $state(0);
   let query = $state('');
   let backupStatus = $state('');
   let fileInput = $state<HTMLInputElement>();
@@ -40,11 +42,12 @@
   );
 
   async function load() {
-    const [f, on, l, groups, ...configs] = await Promise.all([
+    const [f, on, l, groups, notes, ...configs] = await Promise.all([
       getFlags(),
       extensionEnabled.getValue(),
       getLog(),
       storage.getItem<Group[]>(GROUPS_KEY),
+      notesItem.getValue(),
       ...CONFIG_IDS.map((id) => getConfig(id)),
     ]);
     flags = f;
@@ -55,6 +58,7 @@
     const g = list.length;
     const c = new Set(list.flatMap((x) => Object.keys(x.channels))).size;
     groupsLine = `${g} group${g === 1 ? '' : 's'} · ${c} channel${c === 1 ? '' : 's'}`;
+    noteCount = Object.keys(notes).length;
     ready = true;
   }
 
@@ -297,6 +301,11 @@
                           <span class="muted">{groupsLine}</span>
                           <button class="pill ghost" onclick={manageGroups}>Manage groups</button>
                         </div>
+                      {:else if c.type === 'open-notes'}
+                        <div class="kv">
+                          <span class="muted">{noteCount} note{noteCount === 1 ? '' : 's'}</span>
+                          <button class="pill ghost" onclick={() => go('notes')}>Open notes</button>
+                        </div>
                       {/if}
                     {/each}
                   </div>
@@ -340,34 +349,6 @@
     font-size: 12px;
     color: var(--muted);
     cursor: pointer;
-  }
-  .search {
-    margin: 2px 16px 4px;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 999px;
-    background: var(--s1);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--faint);
-    flex-shrink: 0;
-  }
-  .search:focus-within {
-    box-shadow: 0 0 0 2px var(--focus);
-  }
-  .search input {
-    flex-grow: 1;
-    min-width: 0;
-    font: inherit;
-    font-size: 13px;
-    color: var(--text);
-    background: transparent;
-    border: 0;
-    outline: none;
-  }
-  .search input::placeholder {
-    color: var(--faint);
   }
   .tabs {
     display: flex;
@@ -552,13 +533,6 @@
     background: var(--s3);
   }
 
-  .nomatch {
-    margin: 0;
-    padding: 28px 12px;
-    text-align: center;
-    color: var(--muted);
-    font-size: 13px;
-  }
   .backup p {
     margin: 0;
     font-size: 13px;

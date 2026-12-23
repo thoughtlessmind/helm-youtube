@@ -22,6 +22,8 @@ export type Control =
   | { type: 'keywords'; key: string; label: string; placeholder: string }
   | { type: 'length'; minKey: string; maxKey: string; label: string }
   | { type: 'manage-groups' }
+  /** How many notes there are, and the way to the popup's Notes page. */
+  | { type: 'open-notes' }
   /** Appearance mode plus a theme per mode (ThemeEditor); stores the whole config. */
   | { type: 'theme-editor' }
   /** Today / This week from the watch-time log. */
@@ -179,8 +181,8 @@ export const CATALOG: CatalogSection[] = [
         icon: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
         controls: [{ type: 'manage-groups' }],
       },
-      { id: 'video-notes', name: 'Video notes', desc: 'Keep a private note on any video.',
-        icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h4' },
+      { id: 'video-notes', name: 'Video notes', desc: 'Keep a private note on any video, and find them all in the popup.',
+        icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h4', controls: [{ type: 'open-notes' }] },
     ],
   },
   {

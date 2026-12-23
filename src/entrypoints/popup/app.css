@@ -591,3 +591,40 @@ button:disabled {
   color: var(--ctl-on);
   font-weight: 600;
 }
+
+/* Search field under a top bar, and its empty result. */
+.search {
+  margin: 2px 16px 4px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--s1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--faint);
+  flex-shrink: 0;
+}
+.search:focus-within {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.search input {
+  flex-grow: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.search input::placeholder {
+  color: var(--faint);
+}
+.nomatch {
+  margin: 0;
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}

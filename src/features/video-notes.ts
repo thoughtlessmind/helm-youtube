@@ -2,21 +2,20 @@
  * video-notes — one private note per video. A "Notes" button in the watch-page action row (left
  * of Like; a blue dot when this video has a note) opens a card above the description: autosaves
  * as you type, "Add 6:52" inserts the current time at the caret, Close/Esc returns focus to the
- * button. The card follows the video on SPA navigation and picks up edits from other tabs.
- *
- * Storage: `local:helm:video-notes` → Record<videoId, string> (blank notes are deleted).
+ * button. Each `[6:52]` in the note is a button under it that seeks there. The card follows the
+ * video on SPA navigation and picks up edits from other tabs. Storage: lib/notes.ts.
  */
 
 import { storage } from '#imports';
 import type { Feature } from '../lib/features';
 import { fmtClock } from '../lib/format';
-import { getVideoId, isWatchPage } from '../lib/yt/video';
+import { noteParts, notesInfoItem, notesItem, saveNote, type NoteInfo, type Notes, type NotesInfo } from '../lib/notes';
+import { getVideoId, getWatchChannel, isWatchPage } from '../lib/yt/video';
 import { createHost, icon, pageTooltip } from '../lib/yt/ui';
-import { getVideo, onVideoEvent } from '../lib/yt/player';
+import { getVideo, isAdShowing, onVideoEvent, watchMetaCurrent } from '../lib/yt/player';
+import { watchTitle } from '../lib/yt/player-bridge';
 import { actionCss, placeAboveDescription, placeInActionRow } from '../lib/yt/action-row';
 
-type Notes = Record<string, string>;
-const KEY = 'local:helm:video-notes' as const;
 const DEBOUNCE_MS = 400;
 
 // The dot punches a hole in the icon (mask) instead of a ring in the button's colour, so it reads
@@ -42,12 +41,15 @@ h2{margin:0;font-size:14px;line-height:20px;font-weight:500}
 .status{font-size:12px;line-height:18px;color:var(--yt-sys-color-baseline--text-secondary)}
 .grow{flex:1}
 textarea.ytp-input{display:block;height:65px;margin-top:4px;padding:2px 0 4px;resize:none;line-height:20px}
+.stamps{display:flex;flex-wrap:wrap;gap:8px;margin:12px 4px 0 0}
+.stamps:empty{display:none}
 `;
 
 const feature: Feature = {
 
   setup(ctx) {
     let notes: Notes = {};
+    let infos: NotesInfo = {};
     let loaded = false;
     let vid = getVideoId();
     let open = false;
@@ -72,6 +74,7 @@ const feature: Feature = {
           <button class="ytp-btn is-icon is-text" type="button" aria-label="Close note">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
         </header>
         <textarea class="ytp-input is-underline" aria-labelledby="title" placeholder="Write a note about this video…"></textarea>
+        <div class="stamps" role="group" aria-label="Times in this note"></div>
       </section>`);
     const status = card.root.querySelector<HTMLElement>('.status')!;
     const stamp = card.root.querySelector<HTMLButtonElement>('[data-stamp]')!;
@@ -79,12 +82,53 @@ const feature: Feature = {
     const closeBtn = card.root.querySelector<HTMLButtonElement>('[aria-label="Close note"]')!;
     const ta = card.root.querySelector('textarea')!;
 
+    const stamps = card.root.querySelector<HTMLElement>('.stamps')!;
+
+    /** One button per time in the note, in time order. Rebuilt only when the times change, so focus survives typing. */
+    let shownTimes = '';
+    const showStamps = () => {
+      const secs = [...new Set(noteParts(ta.value).flatMap((p) => p.sec ?? []))].sort((a, b) => a - b);
+      if (secs.join() === shownTimes) return;
+      shownTimes = secs.join();
+      stamps.replaceChildren(
+        ...secs.map((sec) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ytp-btn is-sm is-link';
+          b.textContent = fmtClock(sec);
+          b.setAttribute('aria-label', `Go to ${fmtClock(sec)}`);
+          b.addEventListener('click', () => {
+            const v = getVideo();
+            // During an ad the player's <video> is the ad.
+            if (v && !isAdShowing()) v.currentTime = Math.min(sec, v.duration || sec);
+          });
+          return b;
+        }),
+      );
+    };
+
     const refresh = () => {
       const has = !!(open ? ta.value : (vid && notes[vid]) || '').trim();
       btn.classList.toggle('has-note', has);
       btn.setAttribute('aria-label', has ? 'Notes (has a note)' : 'Notes');
       if (has) iconBody.setAttribute('mask', 'url(#hole)');
       else iconBody.removeAttribute('mask');
+      if (open) showStamps();
+    };
+
+    /**
+     * What the popup's list shows about this note. The page names the video only while its metadata is
+     * this video's (not mid-navigation), so take it while typing and keep what was known before.
+     */
+    let meta: Omit<NoteInfo, 'updatedAt'> | null = null;
+    const readMeta = () => {
+      if (vid !== getVideoId() || !watchMetaCurrent()) return;
+      const title = watchTitle();
+      if (title) meta = { title, channelName: getWatchChannel()?.name ?? '' };
+    };
+    const noteInfo = (): NoteInfo => {
+      const known = meta ?? infos[vid!];
+      return { title: known?.title ?? '', channelName: known?.channelName ?? '', updatedAt: Date.now() };
     };
 
     /** Write the textarea to storage now. Writes are chained so two flushes can't race. */
@@ -94,25 +138,32 @@ const feature: Feature = {
       dirty = false;
       const id = vid;
       const text = ta.value.trim() ? ta.value : '';
-      if (text) notes[id] = text;
-      else delete notes[id];
+      const info = noteInfo();
+      if (text) {
+        notes[id] = text;
+        infos[id] = info;
+      } else {
+        delete notes[id];
+        delete infos[id];
+      }
       status.textContent = 'Saved just now';
       // Tab closing: the read below wouldn't come back in time, so our copy (kept current by the
       // watch) goes out now — once the first read has filled it, or it would drop every other note.
-      if (unloading && loaded) return void storage.setItem(KEY, notes);
+      if (unloading && loaded) {
+        return void storage.setItems([
+          { item: notesItem, value: notes },
+          { item: notesInfoItem, value: infos },
+        ]);
+      }
       writes = writes
-        .then(async () => {
-          const cur = { ...(await storage.getItem<Notes>(KEY)) };
-          if (text) cur[id] = text;
-          else delete cur[id];
-          await storage.setItem(KEY, cur);
-        })
+        .then(() => saveNote(id, text, info))
         .catch((err) => console.error('[helm] video-notes: write failed', err));
     };
     const onPageHide = () => flush(true);
 
     const onInput = () => {
       dirty = true;
+      readMeta();
       status.textContent = 'Saving…';
       refresh();
       clearTimeout(timer);
@@ -177,8 +228,9 @@ const feature: Feature = {
       if (open) placeAboveDescription(card.host);
     };
 
-    const offWatch = storage.watch<Notes>(KEY, (v) => {
-      notes = v ?? {};
+    const offInfo = notesInfoItem.watch((v) => (infos = { ...v }));
+    const offWatch = notesItem.watch((v) => {
+      notes = { ...v }; // a copy: flush() edits it, and an empty store hands out one shared {}
       // Another tab edited this note while ours has nothing unsaved: show theirs.
       if (open && !dirty && vid && ta.value !== (notes[vid] ?? '')) ta.value = notes[vid] ?? '';
       refresh();
@@ -186,6 +238,7 @@ const feature: Feature = {
     const offNav = ctx.navigation.onNavigate(() => {
       flush();
       vid = getVideoId();
+      meta = null;
       if (!vid) {
         if (open) hide(false);
       } else if (open) {
@@ -197,8 +250,9 @@ const feature: Feature = {
     });
     const offChange = ctx.observer.onChange(ensure);
 
-    void storage.getItem<Notes>(KEY).then((v) => {
-      notes = v ?? {};
+    void Promise.all([notesItem.getValue(), notesInfoItem.getValue()]).then(([n, i]) => {
+      notes = { ...n };
+      infos = { ...i };
       loaded = true;
       if (open && !dirty) loadNote();
       refresh();
@@ -211,6 +265,7 @@ const feature: Feature = {
       offChange();
       offNav();
       offWatch();
+      offInfo();
       if (open) hide(false);
       btnHost.host.remove();
     };

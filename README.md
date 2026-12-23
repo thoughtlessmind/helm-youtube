@@ -57,7 +57,7 @@ Every feature can be switched on or off, and configured, from the toolbar popup.
 |---|---|
 | **Queue** | One queue shared by every YouTube tab and window. It survives reloads and restarts, and shows as a panel next to the video. Add videos with YouTube's own "Add to queue", the button on a thumbnail's hover preview, or `Q`. With nothing playing, an added video opens paused in YouTube's miniplayer. It plays the next video automatically. |
 | **Channel groups** | Groups your channels. Pick a group on Home or Subscriptions to see only its channels' latest videos, newest first. |
-| **Video notes** | Keeps a private note on any video. Notes save automatically. |
+| **Video notes** | Keeps a private note on any video, saved automatically. Times you add become buttons that jump to that moment. The popup lists every note, with search and Markdown export. |
 
 ### Watch time
 
@@ -90,6 +90,7 @@ Each works while its feature is on, and is ignored while you're typing in a text
 - **Now playing:** the video in your queue's player tab (or another YouTube tab), with play/pause, 10-second skips, seeking, speed, previous/next and a jump to the tab. Another YouTube tab that's playing shows below it.
 - **Queue:** reorder by dragging or with the arrow keys, play a video now or next, or remove it.
 - **Watch time:** today's total in the header; open it for the last 7 days, your most-watched channels and the daily limit.
+- **Notes:** every video note in one searchable list. Pick a time in a note to go to that moment, or export them as Markdown.
 - **Theme:** switch themes from the header.
 - **Settings:** every feature and its options, a master switch that pauses Helm, and backup and restore of all your settings and data as a JSON file.
 
