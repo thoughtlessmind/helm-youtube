@@ -1,4 +1,5 @@
 import { storage } from '#imports';
+import { DEFAULT_THEME, normalizeThemeConfig, type ThemeConfig } from '../features/theme/themes';
 
 /**
  * Per-feature enabled flags live in chrome.storage.sync so they roam
@@ -55,16 +56,23 @@ export const FEATURE_CONFIG_DEFAULTS = {
   'volume-boost': { multiplier: 1.5 },
   /** 0 = no limit. */
   'watch-time': { dailyLimitMinutes: 120 },
-  /** A `THEMES` id from features/theme/themes.ts. */
-  'theme': { preset: 'nord' },
+  /** `THEMES` ids (or `off`) per YouTube mode, and the Appearance mode; see features/theme/themes.ts. */
+  'theme': { mode: 'auto', light: DEFAULT_THEME, dark: DEFAULT_THEME, linked: true } as ThemeConfig,
 };
 
 export type FeatureConfig = typeof FEATURE_CONFIG_DEFAULTS;
 
 const cfgKey = (id: keyof FeatureConfig) => `sync:config:${id}` as const;
+/** Upgrades an older stored shape (and drops bad values) before defaults fill the gaps. */
+const MIGRATE: { [K in keyof FeatureConfig]?: (v: never) => Partial<FeatureConfig[K]> } = {
+  'theme': normalizeThemeConfig,
+};
+/** A stored config in its current shape (still partial; defaults not applied). */
+export const migrateConfig = <K extends keyof FeatureConfig>(id: K, v: unknown): Partial<FeatureConfig[K]> | null =>
+  v && typeof v === 'object' && MIGRATE[id] ? MIGRATE[id](v as never) : (v as Partial<FeatureConfig[K]> | null);
 const withDefaults = <K extends keyof FeatureConfig>(id: K, v: FeatureConfig[K] | null): FeatureConfig[K] => ({
   ...FEATURE_CONFIG_DEFAULTS[id],
-  ...v,
+  ...migrateConfig(id, v),
 });
 
 export const getConfig = async <K extends keyof FeatureConfig>(id: K) =>

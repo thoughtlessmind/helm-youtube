@@ -1,6 +1,7 @@
 import type { FeatureId } from '../../lib/feature-catalog';
 import { fmtDuration } from '../../lib/format';
-import { getConfig, setConfig, setFlag } from '../../lib/settings';
+import { isNoTheme, type ThemeConfig } from '../../features/theme/themes';
+import { setConfig, setFlag } from '../../lib/settings';
 import { isoDate, type WatchLog } from '../../lib/yt/watch-tracker';
 
 /** Small helpers shared by the popup pages. */
@@ -18,7 +19,7 @@ export const SUGGESTIONS: { id: FeatureId; name: string; desc: string }[] = [
   { id: 'read-later-queue', name: 'Global queue', desc: 'One queue shared by every YouTube tab.' },
   { id: 'watch-time', name: 'Watch time', desc: 'Daily stats with a gentle limit.' },
   { id: 'sponsorblock', name: 'SponsorBlock auto-skip', desc: 'Skips sponsor reads and filler.' },
-  { id: 'theme', name: 'YouTube theme', desc: 'Recolor YouTube: palette, font and corners.' },
+  { id: 'theme', name: 'YouTube theme', desc: 'Recolor YouTube, light and dark mode each their own.' },
   { id: 'focus-mode', name: 'Focus mode', desc: 'Hides feeds and recommendations.' },
   { id: 'channel-groups', name: 'Channel groups', desc: 'Pick a group on Home to see just its videos.' },
   { id: 'video-notes', name: 'Video notes', desc: 'Keep a private note on any video.' },
@@ -56,10 +57,15 @@ export async function focusTab(tab: { id?: number; windowId?: number }) {
   if (tab.windowId != null) await browser.windows.update(tab.windowId, { focused: true });
 }
 
-/** Same writes as Settings: `off` turns the theme flag off; a theme stores the preset, then turns the flag on. */
-export async function saveTheme(id: string) {
-  if (id !== 'off') await setConfig('theme', { ...(await getConfig('theme')), preset: id });
-  await setFlag('theme', id !== 'off');
+/**
+ * The theme sheet and first run's writes: the config, then the flag, which is on unless the config
+ * recolors nothing (YouTube's own colors in both modes, Appearance Auto). Returns that flag at once,
+ * for the caller's UI; the writes finish in the background.
+ */
+export function saveTheme(cfg: ThemeConfig): boolean {
+  const on = !isNoTheme(cfg);
+  void (on ? setConfig('theme', cfg) : Promise.resolve()).then(() => setFlag('theme', on));
+  return on;
 }
 
 /** Opens youtube.com in a new tab. */

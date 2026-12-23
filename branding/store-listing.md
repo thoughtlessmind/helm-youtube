@@ -27,7 +27,7 @@ ONE QUEUE FOR EVERY TAB
 • Play, skip, seek and reorder from the toolbar popup, from any tab
 
 THEMES
-• Restyle YouTube with a palette, font and corner radius: Nord, Rosé, Forest, Solarized, Sepia, OLED Black or Terminal
+• Restyle YouTube with a palette, font and corner radius: Pure, Nord, Tide, Forest, Paper, Ember, Rosé or Iris, with its own pick for light and dark mode
 • Switch themes from the popup header
 
 PLAYBACK

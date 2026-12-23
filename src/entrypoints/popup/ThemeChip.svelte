@@ -1,20 +1,25 @@
 <script lang="ts">
-  import { themeById } from '../../features/theme/themes';
+  import { activeModes, isNoTheme, NO_THEME, slotName, slotPalette, type ThemeConfig } from '../../features/theme/themes';
   import { saveTheme } from './lib';
-  import ThemePicker from './ThemePicker.svelte';
+  import ThemeEditor from './ThemeEditor.svelte';
 
-  /** The `theme` flag and its preset, as Main loaded them; picking writes both back. */
-  let { on = $bindable(), preset = $bindable() }: { on: boolean | undefined; preset: string } = $props();
+  /** The `theme` flag and its config, as Main loaded them; editing writes both back. */
+  let { on = $bindable(), cfg = $bindable() }: { on: boolean | undefined; cfg: ThemeConfig } = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let open = $state(false);
-  const theme = $derived(themeById(preset));
-  const fills = $derived([theme.light?.bg, theme.dark?.bg].filter((c) => c !== undefined));
+  /** What YouTube shows now: with the flag off (or a config that recolors nothing), its own colors. */
+  const active = $derived(!!on && !isNoTheme(cfg));
+  const shown = $derived(active ? cfg : NO_THEME);
+  const modes = $derived(activeModes(shown));
+  const fills = $derived(modes.map((m) => slotPalette(shown[m], m).bg));
+  const names = $derived([...new Set(modes.map((m) => slotName(shown[m])))]);
+  const label = $derived(active ? names.join(' / ') : 'Theme');
+  const MODE_TEXT = { auto: '', light: ', always light', dark: ', always dark' };
 
-  function pick(id: string) {
-    on = id !== 'off';
-    if (on) preset = id;
-    void saveTheme(id);
+  function change(next: ThemeConfig) {
+    cfg = next;
+    on = saveTheme(next);
   }
 </script>
 
@@ -22,7 +27,7 @@
   class="chip"
   aria-haspopup="dialog"
   aria-expanded={open}
-  aria-label="YouTube theme: {on ? theme.name : 'Off'}. Change theme"
+  aria-label="YouTube theme: {active ? `${label}${MODE_TEXT[shown.mode]}` : 'Off'}. Change theme"
   title="YouTube theme"
   onclick={() => {
     dialog?.showModal();
@@ -30,7 +35,7 @@
   }}
 >
   <svg viewBox="0 0 16 16" aria-hidden="true">
-    {#if on}
+    {#if active}
       {#if fills.length === 2}
         <path d="M13.657 2.343A8 8 0 0 0 2.343 13.657Z" fill={fills[0]}></path>
         <path d="M13.657 2.343A8 8 0 0 1 2.343 13.657Z" fill={fills[1]}></path>
@@ -42,7 +47,7 @@
       <g class="none"><circle cx="8" cy="8" r="6.6"></circle><path d="M3.4 12.6L12.6 3.4"></path></g>
     {/if}
   </svg>
-  {on ? theme.name : 'Theme'}
+  <span class="name">{label}</span>
 </button>
 
 <!-- Modal: the top layer covers the popup; Esc and a scrim click close it, focus returns to the chip. -->
@@ -53,8 +58,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>
     </button>
   </div>
-  <p>Recolors YouTube: palette, font and corners. Off keeps YouTube’s own look.</p>
-  <ThemePicker withOff selected={on ? theme.id : 'off'} onpick={pick} />
+  {#if open}<ThemeEditor value={shown} onchange={change} />{/if}
 </dialog>
 
 <style>
@@ -73,6 +77,11 @@
   }
   .chip:hover {
     background: var(--s2);
+  }
+  .name {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .chip svg {
     width: 16px;
@@ -94,6 +103,7 @@
     width: 100%;
     max-width: none;
     margin: auto 0 0;
+    max-height: calc(100% - 24px);
     padding: 4px 16px 16px;
     border: 0;
     border-radius: 20px 20px 0 0;
@@ -126,12 +136,6 @@
   }
   .quiet {
     margin-right: -6px;
-    color: var(--muted);
-  }
-  .sheet p {
-    margin: 0 0 12px;
-    font-size: 12px;
-    line-height: 16px;
     color: var(--muted);
   }
 </style>

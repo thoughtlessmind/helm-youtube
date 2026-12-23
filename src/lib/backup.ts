@@ -1,5 +1,5 @@
 import { storage } from '#imports';
-import { FEATURE_CONFIG_DEFAULTS, FEATURE_DEFAULTS } from './settings';
+import { FEATURE_CONFIG_DEFAULTS, FEATURE_DEFAULTS, migrateConfig, type FeatureConfig } from './settings';
 
 /**
  * Backup & restore — "export everything as a single JSON".
@@ -95,7 +95,8 @@ function cleanSync(sync: Record<string, unknown>): Record<string, unknown> {
   const flags = sameTypes(sync.featureFlags, FEATURE_DEFAULTS);
   if (flags) out.featureFlags = flags;
   for (const [id, defaults] of Object.entries(FEATURE_CONFIG_DEFAULTS)) {
-    const cfg = sameTypes(sync[`config:${id}`], defaults);
+    // A backup from an older Helm can hold an older shape (theme's 1.0 `preset`); this also drops bad values.
+    const cfg = sameTypes(migrateConfig(id as keyof FeatureConfig, sync[`config:${id}`]), defaults);
     if (cfg) out[`config:${id}`] = cfg;
   }
   const speed = out['config:playback-speed'] as { rate?: unknown } | undefined;

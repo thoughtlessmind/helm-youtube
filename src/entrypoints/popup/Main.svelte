@@ -13,7 +13,7 @@
     type QueueItem,
   } from '../../lib/queue';
   import type { FeatureId } from '../../lib/feature-catalog';
-  import { extensionEnabled, getConfig, getFlags, setFlag, type FeatureFlags } from '../../lib/settings';
+  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, type FeatureFlags } from '../../lib/settings';
   import Mark from './Mark.svelte';
   import NowPlaying from './NowPlaying.svelte';
   import Idle from './Idle.svelte';
@@ -45,7 +45,7 @@
   let queue = $state<QueueItem[]>([]);
   let flags = $state<FeatureFlags>({});
   let enabled = $state(true);
-  let themePreset = $state('');
+  let themeCfg = $state(FEATURE_CONFIG_DEFAULTS.theme);
   let limitMin = $state(0);
   let log = $state<WatchLog>({});
   let playerTabId = $state<number | null>(null);
@@ -98,7 +98,7 @@
       queue = q;
       flags = f;
       limitMin = wt.dailyLimitMinutes;
-      themePreset = th.preset;
+      themeCfg = th;
       log = l;
       enabled = on;
       void poll();
@@ -206,7 +206,7 @@
     {#if enabled}<h1 class="sr-only">Helm</h1>{/if}
     <header class="top">
       <span class="brand" class:off={!enabled}><Mark />Helm</span>
-      {#if enabled}<ThemeChip bind:on={flags.theme} bind:preset={themePreset} />{/if}
+      {#if enabled}<ThemeChip bind:on={flags.theme} bind:cfg={themeCfg} />{/if}
       <!-- Watch time doesn't count while paused. -->
       {#if enabled && flags['watch-time']}
         <button

@@ -29,8 +29,11 @@ const contrast = (a: string, b: string): number => {
 const failures: string[] = [];
 for (const theme of THEMES) {
   for (const mode of ['light', 'dark'] as const) {
-    const p = theme[mode] as Record<string, string> | undefined;
-    if (!p) continue;
+    const p = theme[mode] as unknown as Record<string, string> | undefined;
+    if (!p) {
+      failures.push(`${theme.id}: no ${mode} palette (every theme needs both)`);
+      continue;
+    }
     const ratios = PAIRS.map((pair) => {
       const [fg, bg] = pair.split('/');
       const r = contrast(p[fg], p[bg]);

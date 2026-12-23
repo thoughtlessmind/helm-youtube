@@ -1,16 +1,18 @@
 import type { Feature } from '../lib/features';
 import { getConfig, watchConfig } from '../lib/settings';
 import { addStyle } from '../lib/yt/ui';
-import { themeById, type Palette, type Theme } from './theme/themes';
+import { slotTheme, type Mode, type Palette, type Theme, type ThemeMode } from './theme/themes';
 
 /**
- * Recolor YouTube from a `THEMES` preset. YouTube colors come from two layers:
+ * Recolor YouTube with one `THEMES` preset for its light mode and one for its dark mode (or YouTube's
+ * own colors for either). YouTube colors come from two layers:
  * - `--yt-sys-color-baseline--*` tokens, read by older components and by our own UI;
  * - hashed `--t<16 hex>` vars, read by newer components. They hold raw colors, not var() refs,
  *   so each one is pointed at the token whose light|dark value pair it shares.
- * A light-only or dark-only theme never sets `html[dark]`: YouTube hard-reloads (`themeRefresh=1`)
- * on the next navigation when that disagrees with its saved Appearance. Instead it writes the
- * whole var set of its mode. `[dark]` / `[light]` islands inside the page are themed too.
+ * Appearance `auto` scopes each palette to YouTube's own mode (`html[dark]` or not). A forced mode
+ * never sets `html[dark]`: YouTube hard-reloads (`themeRefresh=1`) on the next navigation when that
+ * disagrees with its saved Appearance. Instead it writes the whole var set of the forced mode.
+ * `[dark]` / `[light]` islands inside the page are themed too.
  */
 
 const SYS = '--yt-sys-color-baseline--';
@@ -56,6 +58,9 @@ const tokens = (p: Palette): Record<string, string> => ({
   'scrim-background-gradient-5': p.bg,
 });
 
+/** The tokens a palette sets, by name. */
+const TOKEN_NAMES = Object.keys(tokens({ bg: '', raised: '', menu: '', text: '', textMuted: '', outline: '', additive: '', accent: '' }));
+
 /** Every custom property as seen by an element carrying YouTube's `[light]` / `[dark]` scope. */
 function readVars(mode: 'light' | 'dark'): Map<string, string> {
   const probe = document.createElement('i');
@@ -87,33 +92,91 @@ const ROUNDED = [
   '.ytSegmentedLikeDislikeButtonViewModelLightShape *',
   '.ytSpecButtonShapeNextHost:not(.ytSpecButtonShapeNextIconButton,.ytSpecButtonShapeNextIconOnlyDefault,.ytSpecButtonShapeNextSegmentedStart,.ytSpecButtonShapeNextSegmentedEnd)',
   '.yt-spec-button-shape-next:not(.yt-spec-button-shape-next--icon-button,.yt-spec-button-shape-next--segmented-start,.yt-spec-button-shape-next--segmented-end)',
-].join(',');
+];
 /** Joined pairs (like | dislike): only their outer corners round. */
 const SEG_START = '.ytSpecButtonShapeNextSegmentedStart,.yt-spec-button-shape-next--segmented-start';
 const SEG_END = '.ytSpecButtonShapeNextSegmentedEnd,.yt-spec-button-shape-next--segmented-end';
 
-// --ytp-radius reaches lib/yt/ui.ts's shadow roots, which these selectors can't.
-const radiusCss = (r: number) => `
-html{--ytp-radius:${r}px}
-${ROUNDED}{border-radius:${r}px!important}
-:is(${ROUNDED},${SEG_START},${SEG_END}) :is(yt-touch-feedback-shape,.ytSpecTouchFeedbackShapeStroke,.ytSpecTouchFeedbackShapeFill,.ytSpecTouchFeedbackShapeHoverEffect){border-radius:inherit!important}
-:is(${SEG_START},.ytSearchboxComponentInputBox){border-radius:${r}px 0 0 ${r}px!important}
-:is(${SEG_END},.ytSearchboxComponentSearchButton){border-radius:0 ${r}px ${r}px 0!important}`;
+/** `sel` under each of `scopes`, as one selector list. */
+const under = (scopes: string[], sel: string) => scopes.map((s) => `${s} ${sel}`).join(',');
+
+/**
+ * Corner rules under `scopes` (`html`, or one YouTube mode's page and islands). Each ROUNDED selector
+ * is prefixed on its own, not wrapped in :is(), which would lift them all to the most specific one
+ * and outrank the segmented-pair rules below. --ytp-radius reaches lib/yt/ui.ts's shadow roots.
+ */
+const radiusCss = (r: number, scopes: string[]) => `
+${scopes.join(',')}{--ytp-radius:${r}px}
+${scopes.flatMap((s) => ROUNDED.map((sel) => `${s} ${sel}`)).join(',')}{border-radius:${r}px!important}
+${under(scopes, `:is(${ROUNDED.join(',')},${SEG_START},${SEG_END}) :is(yt-touch-feedback-shape,.ytSpecTouchFeedbackShapeStroke,.ytSpecTouchFeedbackShapeFill,.ytSpecTouchFeedbackShapeHoverEffect)`)}{border-radius:inherit!important}
+${under(scopes, `:is(${SEG_START},.ytSearchboxComponentInputBox)`)}{border-radius:${r}px 0 0 ${r}px!important}
+${under(scopes, `:is(${SEG_END},.ytSearchboxComponentSearchButton)`)}{border-radius:0 ${r}px ${r}px 0!important}`;
 
 const rule = (selector: string, decls: string[]) => `${selector}{${decls.map((d) => `${d}!important`).join(';')}}`;
 
-export function themeCss(theme: Theme): string {
-  const light = readVars('light');
-  const dark = readVars('dark');
-  const pair = (name: string) => `${light.get(name)}|${dark.get(name)}`;
+/**
+ * Selectors for one mode's theme under Appearance `auto`: the page while YouTube is in that mode,
+ * and `[light]` / `[dark]` islands of that mode inside a page in the other one. Island selectors are
+ * one attribute more specific than page ones, so inside an island its own mode's font and corners win.
+ */
+const SCOPE: Record<Mode, { page: string; island: string }> = {
+  light: { page: 'html:not([dark])', island: 'html[dark] [light]' },
+  dark: { page: 'html[dark]', island: 'html:not([dark]) [dark]' },
+};
+
+/**
+ * Fixes for colors YouTube hard-codes instead of reading tokens, plus the theme's font and corners.
+ * Page-level ones go under `page`; the rest also under `island`, when given. Needed whenever tokens
+ * differ from YouTube's own for the mode it thinks it's in.
+ */
+function looks(theme: Theme | null, page: string, island?: string): string {
+  const t = (name: string) => `var(${SYS}${name})!important`;
+  const scopes = island ? [page, island] : [page];
+  const u = (sel: string) => under(scopes, sel);
+  // html's own background (YouTube's dark one is on `html[dark]`, which outranks `html`).
+  let css = `${page === 'html' ? 'html,html[dark]' : page}{background-color:${t('base-background')}}`;
+  // Ambient mode fills its canvas with a hard-coded #0f0f0f (#000 theater, #fff light) under the frame,
+  // so once the video plays it paints a box with a hard edge over any other page color.
+  css += `${page} :is(#cinematics,#cinematics-container){display:none!important}`;
+  // The search box (light, or `…Dark` classes set by JS), and colors inlined from the thumbnail in a
+  // shade for YouTube's own mode: a hovered card's title/metadata, the playlist panel's selected
+  // row (watch-page playlist, miniplayer queue), and a search result's key-moments bar.
+  css += `${u('.ytLockupMetadataViewModelTitle:not(.ytLockupMetadataViewModelOverlay *)')}{color:${t('text-primary')}}
+${u('.ytLockupMetadataViewModelMetadata:not(.ytLockupMetadataViewModelOverlay *)')}{color:${t('text-secondary')}}
+${u('ytd-playlist-panel-renderer[use-color-palette]')}{--yt-active-playlist-panel-background-color:${t('additive-background')};--yt-lightsource-primary-title-color:${t('text-primary')};--yt-lightsource-secondary-title-color:${t('text-secondary')}}
+${u('ytd-expandable-metadata-renderer')}{background-color:${t('additive-background')};--yt-lightsource-primary-title-color:${t('text-primary')};--yt-lightsource-secondary-title-color:${t('text-secondary')}}
+${u('.ytSearchboxComponentInputBox')}{background-color:${t('base-background')};border-color:${t('outline')}}
+${u('.ytSearchboxComponentInput')}{color:${t('text-primary')}}
+${u('.ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus')}{border-color:${t('call-to-action')}}
+${u('.ytSearchboxComponentSearchButton')}{background-color:${t('additive-background')};border-color:${t('outline')}}`;
+  if (theme?.font) {
+    const font = [`${page} body`, `${page} body *:not(.ytp-caption-segment)`];
+    if (island) font.push(island, `${island} *:not(.ytp-caption-segment)`);
+    css += `${font.join(',')}{font-family:${theme.font}!important}`;
+  }
+  if (theme?.radius !== undefined) css += radiusCss(theme.radius, scopes);
+  return css;
+}
+
+export interface ThemeSelection {
+  mode: ThemeMode;
+  /** Theme for YouTube's light mode; null keeps YouTube's own light colors. */
+  light: Theme | null;
+  dark: Theme | null;
+}
+
+export function themeCss({ mode, light: lightTheme, dark: darkTheme }: ThemeSelection): string {
+  if (mode === 'auto' && !lightTheme && !darkTheme) return '';
+  const vars = { light: readVars('light'), dark: readVars('dark') };
+  const pair = (name: string) => `${vars.light.get(name)}|${vars.dark.get(name)}`;
 
   // Hashed var → the token with the same light|dark values (first match wins; collisions share a value).
   const tokenByPair = new Map<string, string>();
-  for (const name of Object.keys(tokens(theme.light ?? theme.dark!))) {
+  for (const name of TOKEN_NAMES) {
     if (!tokenByPair.has(pair(SYS + name))) tokenByPair.set(pair(SYS + name), name);
   }
   const aliases: string[] = [];
-  for (const name of light.keys()) {
+  for (const name of vars.light.keys()) {
     const token = HASHED.test(name) && tokenByPair.get(pair(name));
     if (token) aliases.push(`${name}:var(${SYS}${token})`);
   }
@@ -125,45 +188,43 @@ export function themeCss(theme: Theme): string {
     ...(p.raised === p.bg ? [`--ytp-dialog-outline:1px solid ${p.outline}`] : []),
   ];
 
-  let css: string;
-  if (theme.light && theme.dark) {
-    css = rule('html:not([dark]),html [light]', decls(theme.light)) + rule('html[dark],html [dark]', decls(theme.dark));
-  } else {
-    const [own, other] = theme.light ? [light, dark] : [dark, light];
-    const modeVars = [...own]
-      .filter(([name, value]) => (name.startsWith(SYS) || HASHED.test(name)) && other.get(name) !== value)
-      .map(([name, value]) => `${name}:${value}`);
-    css = rule('html,html [dark],html [light]', [...modeVars, ...decls((theme.light ?? theme.dark)!)]);
-    css += `html{color-scheme:${theme.light ? 'light' : 'dark'}!important}`; // scrollbars, native inputs
+  const themes = { light: lightTheme, dark: darkTheme };
+  if (mode === 'auto') {
+    let css = '';
+    for (const m of ['light', 'dark'] as const) {
+      const theme = themes[m];
+      const { page, island } = SCOPE[m];
+      // Tokens reach every island of this mode (`html [m]`), even one inside a page of the same mode.
+      if (theme) css += rule(`${page},html [${m}]`, decls(theme[m])) + looks(theme, page, island);
+    }
+    return css;
   }
-  // Ambient mode fills its canvas with a hard-coded #0f0f0f (#000 theater, #fff light) under the frame,
-  // so once the video plays it paints a box with a hard edge over any other page color.
-  css += '#cinematics,#cinematics-container{display:none!important}';
-  // Hard-coded colors: html's own background (YouTube's dark one is on `html[dark]`, which outranks
-  // `html`), the search box (light, or `…Dark` classes set by JS), and colors inlined from the thumbnail in a shade for YouTube's own mode: a hovered card's
-  // title/metadata, and the playlist panel's selected row (watch-page playlist, miniplayer queue).
-  const t = (name: string) => `var(${SYS}${name})!important`;
-  css += `html,html[dark]{background-color:${t('base-background')}}
-.ytLockupMetadataViewModelTitle:not(.ytLockupMetadataViewModelOverlay *){color:${t('text-primary')}}
-.ytLockupMetadataViewModelMetadata:not(.ytLockupMetadataViewModelOverlay *){color:${t('text-secondary')}}
-ytd-playlist-panel-renderer[use-color-palette]{--yt-active-playlist-panel-background-color:${t('additive-background')};--yt-lightsource-primary-title-color:${t('text-primary')};--yt-lightsource-secondary-title-color:${t('text-secondary')}}
-.ytSearchboxComponentInputBox{background-color:${t('base-background')};border-color:${t('outline')}}
-.ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus{border-color:${t('call-to-action')}}
-.ytSearchboxComponentSearchButton{background-color:${t('additive-background')};border-color:${t('outline')}}`;
-  if (theme.font) css += `html body,html body *:not(.ytp-caption-segment){font-family:${theme.font}!important}`;
-  if (theme.radius !== undefined) css += radiusCss(theme.radius);
-  return css;
+
+  // Forced: every mode-dependent var takes the forced mode's value, then the theme's palette on top.
+  const theme = themes[mode];
+  const [own, other] = mode === 'light' ? [vars.light, vars.dark] : [vars.dark, vars.light];
+  const modeVars = [...own]
+    .filter(([name, value]) => (name.startsWith(SYS) || HASHED.test(name)) && other.get(name) !== value)
+    .map(([name, value]) => `${name}:${value}`);
+  return (
+    rule('html,html [dark],html [light]', [...modeVars, ...(theme ? decls(theme[mode]) : [])]) +
+    `html{color-scheme:${mode}!important}` + // scrollbars, native inputs
+    looks(theme, 'html')
+  );
 }
 
 const feature: Feature = {
   async setup() {
     if (location.hostname !== 'www.youtube.com') return; // Music / Studio have their own tokens
     let style: HTMLStyleElement | undefined;
-    // ponytail: hashed vars are read once per preset change; if YouTube lazy-loads CSS that declares
+    // ponytail: hashed vars are read once per theme change; if YouTube lazy-loads CSS that declares
     // new ones, those stay un-themed until reload. Re-run on ctx.navigation.onNavigate if that shows up.
-    const apply = ({ preset }: { preset: string }) => {
+    const apply = (cfg: { mode: ThemeMode; light: string; dark: string }) => {
       style?.remove(); // readVars must see YouTube's values, not the previous theme's.
-      style = addStyle(themeCss(themeById(preset)));
+      style = undefined;
+      // getConfig / watchConfig hand over a normalized config: a valid mode and known slot ids.
+      const css = themeCss({ mode: cfg.mode, light: slotTheme(cfg.light), dark: slotTheme(cfg.dark) });
+      if (css) style = addStyle(css);
     };
     apply(await getConfig('theme'));
     const off = watchConfig('theme', apply);
