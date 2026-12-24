@@ -10,6 +10,8 @@ const ACTION_ORDER = ['ytp-notes', 'ytp-transcript'];
 
 const LIKE_ROW = 'ytd-watch-metadata #top-level-buttons-computed';
 const DESCRIPTION = 'ytd-watch-metadata #description';
+/** The row the description box is in. In YouTube's side-rail layout the box is gone and this is empty. */
+const DESCRIPTION_ROW = 'ytd-watch-metadata #bottom-row';
 
 /**
  * Shadow CSS for a host's pill (icon + label in a <span>). YouTube sizes the row for its own
@@ -46,7 +48,11 @@ export function placeInActionRow(host: HTMLElement): boolean {
   return placeBefore(host, next ?? like);
 }
 
-/** Inserts `host` directly above the description box. False = description not rendered. */
+/** Inserts `host` directly above the description box, or where the box would be. False = neither rendered. */
 export function placeAboveDescription(host: HTMLElement): boolean {
-  return placeBefore(host, document.querySelector(DESCRIPTION));
+  if (placeBefore(host, document.querySelector(DESCRIPTION))) return true;
+  const row = document.querySelector(DESCRIPTION_ROW);
+  if (!row) return false;
+  if (host.parentElement !== row) row.prepend(host);
+  return true;
 }
