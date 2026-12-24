@@ -72,7 +72,7 @@
 <div class="editor">
   <div>
     <span class="olab" id="{uid}-mode">Appearance</span>
-    <div class="seg" role="group" aria-labelledby="{uid}-mode">
+    <div class="seg slider" role="group" aria-labelledby="{uid}-mode">
       {#each MODES as m (m.id)}
         <button aria-pressed={value.mode === m.id} onclick={() => setMode(m.id)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -87,7 +87,7 @@
   </div>
 
   <div>
-    <div class="mtabs" role="tablist" aria-label="Theme for each mode">
+    <div class="mtabs slider" role="tablist" aria-label="Theme for each mode">
       {#each SLOTS as s (s.id)}
         {@const p = slotPalette(value[s.id], s.id)}
         <button
@@ -167,6 +167,16 @@
   }
   .mtab[aria-selected='true'] {
     box-shadow: inset 0 0 0 2px var(--text);
+  }
+  @supports (anchor-scope: --on) {
+    .mtab[aria-selected='true'] {
+      box-shadow: none;
+    }
+    .mtabs::before {
+      z-index: 1;
+      border-radius: 14px;
+      box-shadow: inset 0 0 0 2px var(--text);
+    }
   }
   .mtab.unused:not([aria-selected='true']) {
     opacity: 0.55;

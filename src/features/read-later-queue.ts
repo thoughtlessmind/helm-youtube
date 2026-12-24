@@ -18,6 +18,7 @@ import {
   type QueueItem,
 } from '../lib/queue';
 import { myTabId } from '../lib/messages';
+import { videoInfo } from '../lib/oembed';
 import { getConfig, setConfig, watchConfig, type FeatureConfig } from '../lib/settings';
 import { onKey } from '../lib/yt/keys';
 import { flashToast } from '../lib/yt/toast';
@@ -61,13 +62,7 @@ async function lookup(videoId: string): Promise<Omit<QueueItem, 'addedAt' | 'pla
     .find(Boolean);
   const title = card ? cardTitle(card) : '';
   if (card && title) return { videoId, title, channelName: cardChannel(card).name, duration: cardDurationSeconds(card) ?? 0 };
-  try {
-    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl(videoId))}`);
-    const o = res.ok ? await res.json() : null;
-    return { videoId, title: o?.title ?? '', channelName: o?.author_name ?? '', duration: 0 };
-  } catch {
-    return { videoId, title: '', channelName: '', duration: 0 };
-  }
+  return { videoId, title: '', channelName: '', ...(await videoInfo(videoId)), duration: 0 };
 }
 
 const feature: Feature = {

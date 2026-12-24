@@ -114,6 +114,7 @@ const feature: Feature = {
       onKey('[', () => {
         const v = getVideo();
         if (!v) return;
+        if (isAdShowing()) return flashToast('Set the loop after the ad'); // the <video> is the ad now
         a = v.currentTime;
         loopVid = playerVideoId();
         if (b != null && b <= a) b = null;
@@ -123,6 +124,7 @@ const feature: Feature = {
       onKey(']', () => {
         const v = getVideo();
         if (!v) return;
+        if (isAdShowing()) return flashToast('Set the loop after the ad'); // the <video> is the ad now
         if (a == null) return flashToast('Set A first ([)');
         if (v.currentTime <= a) return flashToast('B must be after A');
         b = v.currentTime;

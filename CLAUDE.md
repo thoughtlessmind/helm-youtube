@@ -23,7 +23,7 @@ Only enabled features run `setup()`; disabling calls the teardown. A disabled fe
 
 ## Performance rules (the moat)
 
-- Exactly one `MutationObserver` (`src/lib/yt/observer.ts`, on `ytd-app`). Never add another; subscribe with `ctx.observer.onChange(cb)`. Callbacks are idle-batched (`requestIdleCallback`) and debounced 100 ms, so never assume a synchronous reaction to a DOM change.
+- Exactly one `MutationObserver` (`src/lib/yt/observer.ts`, on `ytd-app`). Never add another; subscribe with `ctx.observer.onChange(cb)`. Callbacks run batched, in idle time, about 100 ms after a burst of changes starts, so never assume a synchronous reaction to a DOM change.
 - Route changes: `ctx.navigation.onNavigate(cb)` (YouTube's `yt-navigate-finish`). Never poll `location.href` or hook `popstate`.
 - Keep selectors in `src/lib/yt/` so a YouTube redesign is a one-file fix. Prefer feature detection over class names.
 - No polyfills, lodash, or moment.
@@ -34,6 +34,10 @@ Only enabled features run `setup()`; disabling calls the teardown. A disabled fe
 - No floating `position: fixed` buttons or panels. No extension branding on youtube.com.
 - Colors come only from `--yt-sys-color-baseline--*` tokens, so light/dark and the theme presets just work.
 - Svelte components use `<svelte:options css="injected" />` and mount into the host's shadow root. Unmount them in the teardown.
+
+## Popup motion
+
+CSS only, no animation library or `svelte/transition`: the shared pieces (`--ease`, `--spring`, `.in`, `.slider`, `.draw`, page pushes) sit at the end of `popup/app.css`, and `glide()` slides keyed list rows. Animate `transform`/`opacity` where possible, and let the `prefers-reduced-motion` block switch it all off.
 
 ## Storage
 

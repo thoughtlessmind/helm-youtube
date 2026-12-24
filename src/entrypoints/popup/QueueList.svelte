@@ -2,6 +2,7 @@
   import type { PlayerState } from '../../lib/messages';
   import { fmtDuration } from '../../lib/format';
   import { clearPlayed, moveInQueue, playNext, removeFromQueue, thumbUrl, type QueueItem } from '../../lib/queue';
+  import { glide } from './glide.svelte';
   import { fmtClock } from './lib';
   import { Reorder, moveItem } from '../../lib/reorder.svelte';
 
@@ -49,6 +50,7 @@
 
   let list = $state<HTMLOListElement>();
   let announce = $state('');
+  glide(() => list, () => shown.map((i) => i.videoId));
 
   /** Optimistic local move, then persist. `to` is a row position; played items keep their places. */
   const ro = new Reorder({
@@ -190,6 +192,7 @@
     flex-shrink: 0;
   }
   .tl span {
+    transition: flex-grow 0.3s var(--ease);
     flex-basis: 0;
     min-width: 2px;
     border-radius: 1px;
@@ -271,12 +274,14 @@
     background: var(--s1);
     color: var(--muted);
     opacity: 0;
+    translate: 6px 0;
     pointer-events: none;
-    transition: opacity 0.15s ease;
+    transition: opacity 0.15s ease, translate 0.2s var(--ease);
   }
   .qrow:hover .acts,
   .qrow:focus-within .acts {
     opacity: 1;
+    translate: 0;
     pointer-events: auto;
   }
 </style>

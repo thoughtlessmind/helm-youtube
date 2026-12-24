@@ -76,10 +76,10 @@ const LOCAL_SHAPES: Record<string, (v: any) => boolean> = {
   'helm:channel-ids': mapOf(isStr),
   'helm:per-channel-speed': mapOf(isRate),
   'helm:video-notes': mapOf(isStr),
+  'helm:video-notes-info': mapOf((n) => isStr(n?.title) && isStr(n.channelName) && isNum(n.updatedAt)),
   'helm:watch-tracker:log': mapOf((d) => isObj(d) && isNum(d.totalSeconds) && mapOf((c) => isNum(c?.seconds))(d.perChannel)),
   'helm:watch-tracker:channels': mapOf((c) => isNum(c?.seconds)),
   'helm:watch-time-reminder': isObj,
-  'helm:first-run-seen': (v) => typeof v === 'boolean',
 };
 
 /** `v`'s keys that `defaults` has, each kept only when its value has the default's type. */

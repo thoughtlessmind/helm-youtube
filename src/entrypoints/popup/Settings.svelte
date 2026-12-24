@@ -6,6 +6,7 @@
   import { saveFile } from '../../lib/download';
   import { sendToTab } from '../../lib/messages';
   import { KEY as GROUPS_KEY, withFavorites, type Group } from '../../features/channel-groups/store.svelte';
+  import { notesItem } from '../../lib/notes';
   import type { ThemeConfig } from '../../features/theme/themes';
   import {
     FEATURE_CONFIG_DEFAULTS,
@@ -14,10 +15,12 @@
     getFlags,
     setConfig,
     setFlag,
+    updateConfig,
+    watchFlags,
     type FeatureFlags,
   } from '../../lib/settings';
   import ThemeEditor from './ThemeEditor.svelte';
-  import { fmtMin, focusTab, getLog, minutesOn, minutesOver, youtubeTabs, type Page, type WatchLog } from './lib';
+  import { fmtMin, focusTab, getLog, minutesOn, minutesOver, openSetup, youtubeTabs, type Page, type WatchLog } from './lib';
 
   let { go, tab }: { go: (p: Page) => void; tab?: string } = $props();
 
@@ -30,6 +33,7 @@
   let cfg = $state<Record<string, Cfg>>({});
   let log = $state<WatchLog>({});
   let groupsLine = $state('');
+  let noteCount = $state(0);
   let query = $state('');
   let backupStatus = $state('');
   let fileInput = $state<HTMLInputElement>();
@@ -39,12 +43,21 @@
     CATALOG.find((s) => s.tab === tab)?.tab ?? (location.hash === '#settings' ? 'Tools' : CATALOG[0].tab),
   );
 
+  /** Which way the next section slides in: +1 for a tab further right. */
+  let way = $state(0);
+  function show(next: string) {
+    const at = (t: string) => CATALOG.findIndex((s) => s.tab === t);
+    way = Math.sign(at(next) - at(current));
+    current = next as typeof current;
+  }
+
   async function load() {
-    const [f, on, l, groups, ...configs] = await Promise.all([
+    const [f, on, l, groups, notes, ...configs] = await Promise.all([
       getFlags(),
       extensionEnabled.getValue(),
       getLog(),
       storage.getItem<Group[]>(GROUPS_KEY),
+      notesItem.getValue(),
       ...CONFIG_IDS.map((id) => getConfig(id)),
     ]);
     flags = f;
@@ -55,12 +68,14 @@
     const g = list.length;
     const c = new Set(list.flatMap((x) => Object.keys(x.channels))).size;
     groupsLine = `${g} group${g === 1 ? '' : 's'} · ${c} channel${c === 1 ? '' : 's'}`;
+    noteCount = Object.keys(notes).length;
     ready = true;
   }
 
   onMount(() => {
     void load();
-    return extensionEnabled.watch((on) => (enabled = on));
+    const offs = [extensionEnabled.watch((on) => (enabled = on)), watchFlags((f) => (flags = f))];
+    return () => offs.forEach((off) => off());
   });
 
   const q = $derived(query.trim().toLowerCase());
@@ -82,11 +97,10 @@
 
   async function setOpt(f: CatalogEntry, key: string, value: unknown) {
     const id = f.id as ConfigId;
-    // Merge into what's stored now, not what loaded on open: the page writes some keys itself
+    cfg[id] = { ...cfg[id], [key]: value };
+    // Merged into what's stored now, not what loaded on open: the page writes some keys itself
     // (speed chip's rate, queue panel's collapsed state, channel-groups' youtubeChips).
-    const next = { ...(await getConfig(id)), [key]: value };
-    cfg[id] = next;
-    await setConfig(id, next as never);
+    await updateConfig(id, { [key]: value } as never);
   }
 
   async function setTheme(next: ThemeConfig) {
@@ -169,9 +183,9 @@
     <input type="search" placeholder="Search {ALL_FEATURES.length} features" aria-label="Search settings" bind:value={query} />
   </label>
   {#if !q}
-    <nav class="tabs" aria-label="Sections">
+    <nav class="tabs slider" aria-label="Sections">
       {#each CATALOG as s (s.tab)}
-        <button class="tab" aria-pressed={s.tab === current} onclick={() => (current = s.tab)}>{s.tab}</button>
+        <button class="tab" aria-pressed={s.tab === current} onclick={() => show(s.tab)}>{s.tab}</button>
       {/each}
     </nav>
   {/if}
@@ -186,7 +200,7 @@
     {#if ready}
     <div class="groups" class:dim={!enabled}>
       {#each sections as s (s.title)}
-        <section aria-label={s.title}>
+        <section class:slidein={!q} style:--way={way} aria-label={s.title}>
           <div class="sechead">
             {#if q}
               <h2>{s.title}</h2>
@@ -200,14 +214,15 @@
               {@const on = !!flags[f.id]}
               <div class="feat row-line">
                 <label class="fhead">
+                  <svg class="ficon draw" class:on viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon} pathLength="1"></path></svg>
                   <span class="ftext">
                     <span class="fname">{f.name}</span>
                     <span class="fdesc">{f.desc}</span>
                   </span>
                   <input class="sw" type="checkbox" role="switch" checked={on} onchange={() => toggle(f)} />
                 </label>
-                {#if on && f.controls}
-                  <div class="opts">
+                {#if f.controls}
+                  <div class="fold" class:open={on} inert={!on}><div class="opts">
                     {#each f.controls as c, ci (ci)}
                       {#if c.type === 'watch-stats'}
                         <div class="kv"><span class="muted">Today</span><strong>{fmtMin(minutesOn(log, new Date()))}</strong></div>
@@ -252,7 +267,7 @@
                       {:else if c.type === 'select'}
                         <div>
                           <span class="olab" id="{f.id}-{c.key}">{c.label}</span>
-                          <div class="seg" role="group" aria-labelledby="{f.id}-{c.key}">
+                          <div class="seg slider" role="group" aria-labelledby="{f.id}-{c.key}">
                             {#each c.options as o (o.value)}
                               <button aria-pressed={o.value === val(f, c.key)} onclick={() => setOpt(f, c.key, o.value)}>{o.label}</button>
                             {/each}
@@ -297,9 +312,14 @@
                           <span class="muted">{groupsLine}</span>
                           <button class="pill ghost" onclick={manageGroups}>Manage groups</button>
                         </div>
+                      {:else if c.type === 'open-notes'}
+                        <div class="kv">
+                          <span class="muted">{noteCount} note{noteCount === 1 ? '' : 's'}</span>
+                          <button class="pill ghost" onclick={() => go('notes')}>Open notes</button>
+                        </div>
                       {/if}
                     {/each}
-                  </div>
+                  </div></div>
                 {/if}
               </div>
             {/each}
@@ -313,6 +333,13 @@
     </div>
 
     {#if !q && current === 'Tools'}
+      <button class="card again" onclick={openSetup}>
+        <span class="ftext">
+          <span class="fname">Quick setup</span>
+          <span class="fdesc">Choose again with a live preview.</span>
+        </span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+      </button>
       <section aria-label="Backup">
         <div class="sechead"><h2>Backup</h2></div>
         <div class="card backup">
@@ -340,34 +367,6 @@
     font-size: 12px;
     color: var(--muted);
     cursor: pointer;
-  }
-  .search {
-    margin: 2px 16px 4px;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 999px;
-    background: var(--s1);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--faint);
-    flex-shrink: 0;
-  }
-  .search:focus-within {
-    box-shadow: 0 0 0 2px var(--focus);
-  }
-  .search input {
-    flex-grow: 1;
-    min-width: 0;
-    font: inherit;
-    font-size: 13px;
-    color: var(--text);
-    background: transparent;
-    border: 0;
-    outline: none;
-  }
-  .search input::placeholder {
-    color: var(--faint);
   }
   .tabs {
     display: flex;
@@ -402,7 +401,28 @@
     border-radius: 2px;
     background: var(--text);
   }
+  @supports (anchor-scope: --on) {
+    .tab[aria-pressed='true']::after {
+      display: none;
+    }
+    .tabs::before {
+      top: auto;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--text);
+    }
+  }
+  @keyframes slidein {
+    from {
+      transform: translateX(calc(var(--way) * 28px));
+      opacity: 0;
+    }
+  }
+  .slidein {
+    animation: slidein 0.3s var(--ease);
+  }
   .body {
+    overflow-x: hidden;
     padding: 0 12px 16px;
   }
   .body .sechead {
@@ -435,6 +455,27 @@
     gap: 12px;
     cursor: pointer;
   }
+  .ficon {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    flex-shrink: 0;
+    color: var(--faint);
+  }
+  .ficon.on {
+    color: var(--text);
+  }
+  .again {
+    width: 100%;
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+  .again:hover {
+    background: var(--s2);
+  }
   .ftext {
     flex-grow: 1;
     min-width: 0;
@@ -442,15 +483,35 @@
   .fhead .sw {
     margin-top: 1px;
   }
-  .opts {
+  /* Options unfold under their switch: a grid row can go from 0 to its content's height. */
+  .fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition: grid-template-rows 0.3s var(--ease), margin 0.3s var(--ease), opacity 0.2s ease, visibility 0.3s;
+  }
+  .fold.open {
+    grid-template-rows: 1fr;
     margin-top: 12px;
-    padding: 12px;
+    opacity: 1;
+    visibility: visible;
+  }
+  .opts {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 12px;
     border-radius: 14px;
     background: var(--s2);
     display: flex;
     flex-direction: column;
     gap: 12px;
     font-size: 13px;
+  }
+  /* The flex gap around these is the panel's top and bottom padding; real padding would show while folded. */
+  .opts::before,
+  .opts::after {
+    content: '';
   }
   .chk {
     display: flex;
@@ -552,13 +613,6 @@
     background: var(--s3);
   }
 
-  .nomatch {
-    margin: 0;
-    padding: 28px 12px;
-    text-align: center;
-    color: var(--muted);
-    font-size: 13px;
-  }
   .backup p {
     margin: 0;
     font-size: 13px;

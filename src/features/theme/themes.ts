@@ -200,6 +200,13 @@ export const YOUTUBE: Record<Mode, Palette> = {
   },
 };
 
+/** A theme's look (or YouTube's own) in `mode`, for the popup's miniature YouTube. */
+export const lookOf = (id: string, mode: Mode) => {
+  const t = slotTheme(id);
+  return { ...(t?.[mode] ?? YOUTUBE[mode]), font: t?.font ?? 'Roboto, Arial, sans-serif', radius: t?.radius ?? 12 };
+};
+export type Look = ReturnType<typeof lookOf>;
+
 /** What a fresh install starts on, and what an unknown id reads as. */
 export const DEFAULT_THEME = 'nord';
 

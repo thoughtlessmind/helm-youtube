@@ -231,7 +231,7 @@
             >
               <span class="plot">
                 {#if note}<span class="note" style:bottom="{h + 4}px">{note}</span>{/if}
-                <span class="bar" class:over={d.over > 0} class:today={d.today} style:height="{h}px"></span>
+                <span class="bar" style:--i={i} class:over={d.over > 0} class:today={d.today} style:height="{h}px"></span>
               </span>
               <span class="dl" class:cur={d.today}>{d.short}</span>
             </button>
@@ -289,6 +289,16 @@
 </div>
 
 <style>
+  @keyframes widen {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
   .date {
     padding-right: 6px;
     font-size: 12px;
@@ -349,6 +359,8 @@
     height: 100%;
     border-radius: 999px;
     background: var(--accent);
+    transform-origin: left;
+    animation: widen 0.6s var(--ease) 0.1s backwards;
   }
   .ends {
     display: flex;
@@ -486,6 +498,8 @@
     margin-left: -11px;
     border-radius: 4px 4px 0 0;
     background: var(--bar);
+    transform-origin: bottom;
+    animation: grow 0.5s var(--ease) calc(0.1s + var(--i) * 0.035s) backwards;
     transition: opacity 0.15s ease;
   }
   .bar.over {
@@ -623,6 +637,8 @@
     margin-top: 5px;
     border-radius: 2px;
     background: var(--faint);
+    transform-origin: left;
+    animation: widen 0.6s var(--ease) 0.2s backwards;
   }
   .cbar.top {
     background: var(--text);

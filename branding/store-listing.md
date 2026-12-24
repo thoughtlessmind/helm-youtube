@@ -37,7 +37,7 @@ PLAYBACK
 
 YOUR CHANNELS AND NOTES
 • Channel groups: pick a group on Home or Subscriptions to see just those channels' latest videos
-• Private notes on any video, saved automatically
+• Private notes on any video, with clickable times, one searchable list and Markdown export
 • Watch-time stats and a gentle daily reminder that never blocks anything
 
 CLEAN UP YOUTUBE

@@ -8,6 +8,8 @@
 
   let dialog = $state<HTMLDialogElement>();
   let open = $state(false);
+  /** Kept once built, so the sheet still has its content while it slides away. */
+  let built = $state(false);
   /** What YouTube shows now: with the flag off (or a config that recolors nothing), its own colors. */
   const active = $derived(!!on && !isNoTheme(cfg));
   const shown = $derived(active ? cfg : NO_THEME);
@@ -31,7 +33,7 @@
   title="YouTube theme"
   onclick={() => {
     dialog?.showModal();
-    open = true;
+    open = built = true;
   }}
 >
   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -58,7 +60,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>
     </button>
   </div>
-  {#if open}<ThemeEditor value={shown} onchange={change} />{/if}
+  {#if built}<ThemeEditor value={shown} onchange={change} />{/if}
 </dialog>
 
 <style>
@@ -110,15 +112,25 @@
     background: var(--sheet);
     color: var(--text);
   }
-  .sheet[open] {
-    animation: rise 0.2s ease-out;
+  /* Slides up on open and back down on close. */
+  .sheet,
+  .sheet::backdrop {
+    transition: transform 0.3s var(--ease), opacity 0.3s ease, display 0.3s allow-discrete, overlay 0.3s allow-discrete;
+  }
+  .sheet:not([open]) {
+    transform: translateY(100%);
   }
   .sheet::backdrop {
     background: rgba(0, 0, 0, 0.6);
   }
-  @keyframes rise {
-    from {
-      transform: translateY(24px);
+  .sheet:not([open])::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    .sheet[open] {
+      transform: translateY(100%);
+    }
+    .sheet[open]::backdrop {
       opacity: 0;
     }
   }

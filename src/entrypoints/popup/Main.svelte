@@ -13,11 +13,12 @@
     type QueueItem,
   } from '../../lib/queue';
   import type { FeatureId } from '../../lib/feature-catalog';
-  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, type FeatureFlags } from '../../lib/settings';
+  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, watchFlags, type FeatureFlags } from '../../lib/settings';
   import Mark from './Mark.svelte';
   import NowPlaying from './NowPlaying.svelte';
   import Idle from './Idle.svelte';
   import Paused from './Paused.svelte';
+  import PlayIcon from './PlayIcon.svelte';
   import QueueList from './QueueList.svelte';
   import ThemeChip from './ThemeChip.svelte';
   import {
@@ -51,6 +52,8 @@
   let playerTabId = $state<number | null>(null);
   /** The most recently used YouTube tab, for "Go to tab" when nothing plays. */
   let lastTab = $state.raw<Awaited<ReturnType<typeof youtubeTabs>>[number] | null>(null);
+  /** That tab was open before Helm was installed or updated: it needs a reload to pick Helm up. */
+  let stale = $state(false);
   /** The tab the card shows: the player tab, else the most recently used tab with a video. */
   let shown = $state<Playing | null>(null);
   /** Another tab that is playing ("Also playing in another tab"). Sticky once shown. */
@@ -72,6 +75,8 @@
       const live = states.filter((t): t is Playing => !!t.state);
       playerTabId = ptab;
       lastTab = tabs[0] ?? null;
+      // No answer at all (a tab without a video answers null).
+      stale = tabs[0]?.status === 'complete' && states[0].state === undefined;
       shown = live.find((t) => t.id === ptab) ?? live[0] ?? null;
       const rest = live.filter((t) => t.id !== shown?.id);
       other = rest.find((t) => t.id === other?.id) ?? rest.find((t) => !t.state.paused) ?? null;
@@ -86,6 +91,7 @@
       watchQueue((q) => (queue = q)),
       logItem.watch((l) => (log = l)),
       extensionEnabled.watch((on) => (enabled = on)),
+      watchFlags((f) => (flags = f)),
     ];
     void Promise.all([
       getQueue(),
@@ -221,7 +227,12 @@
           {/if}
         </button>
       {/if}
-      <button class="ib" aria-label="Settings" title="Settings" onclick={() => go('settings')}>
+      {#if enabled && flags['video-notes']}
+        <button class="ib" aria-label="Notes" title="Notes" onclick={() => go('notes')}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4h11A1.5 1.5 0 0 1 19 5.5V14l-6 6H6.5A1.5 1.5 0 0 1 5 18.5z"></path><path d="M13 20v-4.5a1.5 1.5 0 0 1 1.5-1.5H19"></path><path d="M8.5 8.5h7M8.5 11.5h4"></path></svg>
+        </button>
+      {/if}
+      <button class="ib gear" aria-label="Settings" title="Settings" onclick={() => go('settings')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
       </button>
     </header>
@@ -259,7 +270,7 @@
 
       {#if other}
         {@const o = other}
-        <div class="other" role="group" aria-label="Another YouTube tab">
+        <div class="other in" role="group" aria-label="Another YouTube tab">
           <img src={thumbUrl(o.state.videoId)} alt="" />
           <div class="other-text">
             <span class="other-status">{o.state.paused ? 'Paused in another tab' : 'Also playing in another tab'}</span>
@@ -271,11 +282,7 @@
             title="{o.state.paused ? 'Play' : 'Pause'} the other tab"
             onclick={() => toggle(o)}
           >
-            {#if o.state.paused}
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor"></path></svg>
-            {:else}
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"></rect><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"></rect></svg>
-            {/if}
+            <PlayIcon paused={o.state.paused} />
           </button>
           <button class="ib sm quiet" aria-label="Go to that tab" title="Go to that tab" onclick={() => focusTab(o)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-9 9"></path><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg>
@@ -327,7 +334,7 @@
         </section>
       {/if}
     {:else}
-      <Idle {flags} {queue} {log} {limitMin} tab={lastTab} {go} onPlay={playItem} onToggle={setOn} />
+      <Idle {flags} {queue} tab={lastTab} {stale} {go} onPlay={playItem} onToggle={setOn} />
       {#if queueOn}
         <QueueList bind:items={queue} st={null} onPlay={playItem} />
       {/if}
@@ -365,6 +372,9 @@
   .time:hover {
     background: var(--s2);
   }
+  .gear:hover svg {
+    transform: rotate(60deg);
+  }
   .mini {
     width: 28px;
     height: 4px;
@@ -377,6 +387,7 @@
     height: 100%;
     border-radius: 999px;
     background: var(--accent);
+    transition: width 0.4s var(--ease);
   }
 
   /* Another tab */
