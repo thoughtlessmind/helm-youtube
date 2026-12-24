@@ -99,7 +99,6 @@ const feature: Feature = {
           b.setAttribute('aria-label', `Go to ${fmtClock(sec)}`);
           b.addEventListener('click', () => {
             const v = getVideo();
-            // During an ad the player's <video> is the ad.
             if (v && !isAdShowing()) v.currentTime = Math.min(sec, v.duration || sec);
           });
           return b;
@@ -171,10 +170,12 @@ const feature: Feature = {
     };
 
     const showTime = () => {
-      const t = fmtClock(getVideo()?.currentTime ?? 0);
+      // During an ad the player's <video> is the ad, so there's no time of this video to add.
+      const ad = (stamp.disabled = isAdShowing());
+      const t = ad ? 'time' : fmtClock(getVideo()?.currentTime ?? 0);
       if (stampText.textContent === `Add ${t}`) return;
       stampText.textContent = `Add ${t}`;
-      stamp.setAttribute('aria-label', `Add ${t} timestamp to note`);
+      stamp.setAttribute('aria-label', ad ? 'Add timestamp to note (after the ad)' : `Add ${t} timestamp to note`);
     };
     const watchPlayer = () => {
       offTime();
@@ -215,6 +216,8 @@ const feature: Feature = {
     });
     ta.addEventListener('input', onInput);
     stamp.addEventListener('click', () => {
+      showTime(); // an ad may have started since the last timeupdate
+      if (stamp.disabled) return;
       const s = ta.selectionStart;
       const gap = s > 0 && !/\s/.test(ta.value[s - 1]) ? ' ' : '';
       ta.focus();
