@@ -34,7 +34,8 @@ export type FeatureFlags = Partial<Record<keyof typeof FEATURE_DEFAULTS, boolean
  * owns its own key under `sync:config:<id>`.
  */
 export const FEATURE_CONFIG_DEFAULTS = {
-  'focus-mode': { homeFeed: true, recommendations: true, comments: false, metadata: false },
+  /** `until`: when Focus turns itself off, ms; 0 = when the user does. */
+  'focus-mode': { homeFeed: true, recommendations: true, comments: false, metadata: false, until: 0 },
   'feed-filters': {
     /** Comma-separated, case-insensitive title substrings. */
     keywords: '',
@@ -102,7 +103,29 @@ export const getFlags = async (): Promise<FeatureFlags> => ({
 });
 
 export const setFlag = (id: keyof FeatureFlags, on: boolean): Promise<void> =>
-  locked(async () => storage.setItem(FLAGS_KEY, { ...(await getFlags()), [id]: on }));
+  id === 'focus-mode' ? setFocus(on) : locked(async () => storage.setItem(FLAGS_KEY, { ...(await getFlags()), [id]: on }));
+
+/** Turns Focus mode on or off; `until` (ms) ends it by itself. Any switch without one clears an earlier timer. */
+export const setFocus = (on: boolean, until = 0): Promise<void> => locked(() => writeFocus(on, until));
+
+/** One write, so no tab sees Focus on with the previous timer. */
+const writeFocus = async (on: boolean, until: number) =>
+  storage.setItems([
+    { key: FLAGS_KEY, value: { ...(await getFlags()), 'focus-mode': on } },
+    { key: cfgKey('focus-mode'), value: { ...(await getConfig('focus-mode')), until } },
+  ]);
+
+/** The timer of a Focus that should be over. */
+export const focusOver = (cfg: FeatureConfig['focus-mode']) => cfg.until > 0 && cfg.until <= Date.now();
+
+/**
+ * Turns Focus mode off if its time is up, as stored now: a new timer may have been set meanwhile.
+ * Whoever notices calls it (YouTube tabs, the popup), so it needs no alarm and no running service worker.
+ */
+export const endFocusIfOver = (): Promise<void> =>
+  locked(async () => {
+    if (focusOver(await getConfig('focus-mode'))) await writeFocus(false, 0);
+  });
 
 /** Every switch's state, whenever one changes here or in another Helm page. */
 export const watchFlags = (cb: (flags: FeatureFlags) => void): (() => void) =>

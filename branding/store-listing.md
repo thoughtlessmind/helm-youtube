@@ -42,7 +42,7 @@ YOUR CHANNELS AND NOTES
 
 CLEAN UP YOUTUBE
 • Hide Shorts and Playables everywhere
-• Focus mode: hide the Home feed, recommendations, comments or view counts (each optional)
+• Focus mode: hide the Home feed, recommendations, comments or view counts (each optional), with one click and an optional timer
 • Feed filters: hide videos by title keyword, length, or already watched
 • Grid density: choose how many videos fit in a row
 

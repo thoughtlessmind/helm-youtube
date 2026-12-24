@@ -25,7 +25,6 @@ export type Control =
   /** How many notes there are, and the way to the popup's Notes page. */
   | { type: 'open-notes' }
   /** Appearance mode plus a theme per mode (ThemeEditor); stores the whole config. */
-  | { type: 'theme-editor' }
   /** Today / This week from the watch-time log. */
   | { type: 'watch-stats' };
 
@@ -159,7 +158,7 @@ export const CATALOG: CatalogSection[] = [
     ],
   },
   {
-    title: 'Your library',
+    title: 'Your library and time',
     tab: 'Library',
     features: [
       {
@@ -183,12 +182,6 @@ export const CATALOG: CatalogSection[] = [
       },
       { id: 'video-notes', name: 'Video notes', desc: 'Keep a private note on any video, and find them all in the popup.',
         icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h4', controls: [{ type: 'open-notes' }] },
-    ],
-  },
-  {
-    title: 'Watch time',
-    tab: 'Watch time',
-    features: [
       {
         id: 'watch-time',
         name: 'Watch time',
@@ -219,7 +212,6 @@ export const CATALOG: CatalogSection[] = [
         name: 'Theme',
         desc: 'Recolor YouTube, with its own pick for light and dark mode.',
         icon: 'M12 3a9 9 0 0 0 0 18c1 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.6-9-7.6zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
-        controls: [{ type: 'theme-editor' }],
       },
     ],
   },

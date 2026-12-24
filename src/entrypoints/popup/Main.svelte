@@ -13,13 +13,14 @@
     type QueueItem,
   } from '../../lib/queue';
   import type { FeatureId } from '../../lib/feature-catalog';
-  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, watchFlags, type FeatureFlags } from '../../lib/settings';
+  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, setFocus, watchConfig, watchFlags, endFocusIfOver, focusOver, type FeatureFlags } from '../../lib/settings';
   import Mark from './Mark.svelte';
   import NowPlaying from './NowPlaying.svelte';
   import Idle from './Idle.svelte';
   import Paused from './Paused.svelte';
   import PlayIcon from './PlayIcon.svelte';
   import QueueList from './QueueList.svelte';
+  import FocusChip from './FocusChip.svelte';
   import ThemeChip from './ThemeChip.svelte';
   import {
     fmtClock,
@@ -47,6 +48,8 @@
   let flags = $state<FeatureFlags>({});
   let enabled = $state(true);
   let themeCfg = $state(FEATURE_CONFIG_DEFAULTS.theme);
+  let focusCfg = $state(FEATURE_CONFIG_DEFAULTS['focus-mode']);
+  let now = $state(Date.now());
   let limitMin = $state(0);
   let log = $state<WatchLog>({});
   let playerTabId = $state<number | null>(null);
@@ -92,24 +95,31 @@
       logItem.watch((l) => (log = l)),
       extensionEnabled.watch((on) => (enabled = on)),
       watchFlags((f) => (flags = f)),
+      watchConfig('focus-mode', (c) => (focusCfg = c)),
     ];
     void Promise.all([
       getQueue(),
       getFlags(),
       getConfig('watch-time'),
       getConfig('theme'),
+      getConfig('focus-mode'),
       getLog(),
       extensionEnabled.getValue(),
-    ]).then(([q, f, wt, th, l, on]) => {
+    ]).then(([q, f, wt, th, fo, l, on]) => {
       queue = q;
       flags = f;
       limitMin = wt.dailyLimitMinutes;
       themeCfg = th;
+      focusCfg = fo;
       log = l;
       enabled = on;
       void poll();
     });
-    const timer = setInterval(poll, 1000);
+    const timer = setInterval(() => {
+      now = Date.now();
+      if (flags['focus-mode'] && focusOver(focusCfg)) void endFocusIfOver();
+      void poll();
+    }, 1000);
     return () => {
       clearInterval(timer);
       offs.forEach((off) => off());
@@ -187,6 +197,13 @@
     await extensionEnabled.setValue(true);
   }
 
+  function focus(on: boolean, until = 0) {
+    flags['focus-mode'] = on;
+    focusCfg.until = until;
+    now = Date.now();
+    void setFocus(on, until);
+  }
+
   async function setOn(id: FeatureId, on: boolean) {
     flags[id] = on;
     await setFlag(id, on);
@@ -211,8 +228,11 @@
   <div class="page">
     {#if enabled}<h1 class="sr-only">Helm</h1>{/if}
     <header class="top">
-      <span class="brand" class:off={!enabled}><Mark />Helm</span>
-      {#if enabled}<ThemeChip bind:on={flags.theme} bind:cfg={themeCfg} />{/if}
+      <span class="brand" class:off={!enabled}><Mark /><span>Helm</span></span>
+      {#if enabled}
+        <FocusChip on={!!flags['focus-mode'] && !focusOver(focusCfg)} cfg={focusCfg} {now} onset={focus} {go} />
+        <ThemeChip small bind:on={flags.theme} bind:cfg={themeCfg} />
+      {/if}
       <!-- Watch time doesn't count while paused. -->
       {#if enabled && flags['watch-time']}
         <button
@@ -343,11 +363,20 @@
 {/if}
 
 <style>
+  .top {
+    anchor-name: --top;
+  }
+  /* In a crowded row the word wraps to a second line, which is cut off: the mark stays. */
   .brand {
+    flex: 1 1 0;
+    min-width: 24px;
+    height: 24px;
+    overflow: hidden;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin-right: auto;
+    line-height: 24px;
     font-size: 15px;
     font-weight: 600;
     letter-spacing: -0.01em;
@@ -358,6 +387,8 @@
     --mk-fg: var(--muted);
   }
   .time {
+    min-width: 0;
+    white-space: nowrap;
     height: 32px;
     padding: 0 12px;
     border-radius: 999px;
@@ -375,8 +406,10 @@
   .gear:hover svg {
     transform: rotate(60deg);
   }
+  /* Gives way first when the row is crowded. */
   .mini {
-    width: 28px;
+    flex: 0 1 28px;
+    min-width: 0;
     height: 4px;
     border-radius: 999px;
     background: var(--s3);

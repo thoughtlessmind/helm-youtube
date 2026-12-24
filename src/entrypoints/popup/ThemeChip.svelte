@@ -4,7 +4,7 @@
   import ThemeEditor from './ThemeEditor.svelte';
 
   /** The `theme` flag and its config, as Main loaded them; editing writes both back. */
-  let { on = $bindable(), cfg = $bindable() }: { on: boolean | undefined; cfg: ThemeConfig } = $props();
+  let { on = $bindable(), cfg = $bindable(), small = false }: { on: boolean | undefined; cfg: ThemeConfig; /** Just the swatch. */ small?: boolean } = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let open = $state(false);
@@ -27,10 +27,11 @@
 
 <button
   class="chip"
+  class:small
   aria-haspopup="dialog"
   aria-expanded={open}
   aria-label="YouTube theme: {active ? `${label}${MODE_TEXT[shown.mode]}` : 'Off'}. Change theme"
-  title="YouTube theme"
+  title={small && active ? `YouTube theme: ${label}` : 'YouTube theme'}
   onclick={() => {
     dialog?.showModal();
     open = built = true;
@@ -49,7 +50,7 @@
       <g class="none"><circle cx="8" cy="8" r="6.6"></circle><path d="M3.4 12.6L12.6 3.4"></path></g>
     {/if}
   </svg>
-  <span class="name">{label}</span>
+  {#if !small}<span class="name">{label}</span>{/if}
 </button>
 
 <!-- Modal: the top layer covers the popup; Esc and a scrim click close it, focus returns to the chip. -->
@@ -76,6 +77,11 @@
     font-weight: 500;
     white-space: nowrap;
     transition: background-color 0.15s ease;
+  }
+  .small {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
   }
   .chip:hover {
     background: var(--s2);
