@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A note says "Saved" only once it is, and tells you if it couldn't be saved.
+
 ## 1.1.1
 
 - Themes are readable in more places: text and links that YouTube colors for its own light or dark mode now follow the theme on every page.

@@ -11,6 +11,7 @@ import type { Feature } from '../lib/features';
 import { fmtClock } from '../lib/format';
 import { noteParts, notesInfoItem, notesItem, saveNote, type NoteInfo, type Notes, type NotesInfo } from '../lib/notes';
 import { getVideoId, getWatchChannel, isWatchPage } from '../lib/yt/video';
+import { flashToast } from '../lib/yt/toast';
 import { createHost, icon, pageTooltip } from '../lib/yt/ui';
 import { getVideo, isAdShowing, onVideoEvent, watchMetaCurrent } from '../lib/yt/player';
 import { watchTitle } from '../lib/yt/player-bridge';
@@ -154,12 +155,23 @@ const feature: Feature = {
         delete notes[id];
         delete infos[id];
       }
-      status.textContent = 'Saved just now';
       if (unloading && loaded) return writeCopy();
       saving++;
-      void saveNote(id, text, info)
-        .catch((err) => console.error('[helm] video-notes: write failed', err))
-        .finally(() => saving--);
+      saveNote(id, text, info)
+        .finally(() => saving--)
+        .then(
+          () => {
+            // Not if there's newer text to save, or another video's note is showing.
+            if (id === vid && !dirty && !saving) status.textContent = 'Saved just now';
+          },
+          (err) => {
+            console.error('[helm] video-notes: write failed', err);
+            // Still unsaved: the next edit, close or page change tries again.
+            if (id === vid) dirty = true;
+            if (id === vid && open) status.textContent = 'Couldn’t save';
+            else flashToast('Couldn’t save your note');
+          },
+        );
     };
     const onPageHide = () => flush(true);
 
@@ -195,7 +207,7 @@ const feature: Feature = {
     const show = () => {
       open = true;
       btn.setAttribute('aria-pressed', 'true');
-      loadNote();
+      if (!dirty) loadNote(); // else the card still holds text that couldn't be saved
       watchPlayer();
       if (!placeAboveDescription(card.host)) return hide(true);
       ta.focus();
