@@ -107,7 +107,7 @@ https://sponsor.ajay.app/* : "Skip sponsors" (on by default, can be turned off) 
 
 - **Authentication information:** the SAPISID cookie read above
 - **Web history:** the per-channel watch-time log, watched videos kept in the queue until cleared, and the hash prefix sent to SponsorBlock
-- **Website content:** video titles and channel names saved in the queue, and transcripts
+- **Website content:** video titles and channel names saved in the queue and with notes, and transcripts
 
 Leave the others unticked: personally identifiable info, health, financial and payment, personal communications, location, user activity.
 
@@ -131,7 +131,9 @@ Additional instructions:
 No account or sign-in is needed. Open https://www.youtube.com and play any video.
 
 - Queue: press Q on a watch page, or use the queue button on a thumbnail's hover preview. The queue panel appears next to the video, and the toolbar popup controls playback.
-- Themes: open the popup, click Theme in the header and pick a preset.
+- Setup: installing Helm opens a setup page in a tab. "Use it as is" goes straight to YouTube.
+- Themes: open the popup, click Theme in the header and pick a theme.
+- Video notes (off by default; turn on in popup → Settings → Library): open Notes next to Like on a watch page, then find the note on the popup's Notes page.
 - Skip sponsors: open a video with sponsor segments (for example https://www.youtube.com/watch?v=fr0WIIZxvx0, sponsor at 2:01). The segment shows on the progress bar and is skipped with an Undo option.
 - Channel groups (off by default; turn on in popup → Settings): create a group from "New group" above the Home grid and pick it to see those channels' latest videos. Signed out, it works without watch progress. Signed in, Helm signs these youtube.com requests with YouTube's own SAPISID cookie and never stores or sends it elsewhere.
 
