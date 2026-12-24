@@ -13,7 +13,7 @@
 
 - Changes made at the same moment in two tabs or the popup no longer erase each other: queue, notes, watch time, channel groups, speeds and settings.
 - Ads no longer affect note times, A→B loop points, or the popup's seek and speed controls.
-- Themes are readable on channels with a video banner.
+- Themes are readable in video descriptions, and on channels with a video banner.
 - Helm's buttons under a video match the height of YouTube's own.
 - The note card opens in YouTube's layout with a side rail.
 - The popup offers a reload when a YouTube tab was open before Helm was installed or updated.

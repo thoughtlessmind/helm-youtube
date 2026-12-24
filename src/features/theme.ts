@@ -157,6 +157,10 @@ ${u('.ytSearchboxComponentInputBox')}{background-color:${t('base-background')};b
 ${u('.ytSearchboxComponentInput')}{color:${t('text-primary')}}
 ${u('.ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus')}{border-color:${t('call-to-action')}}
 ${u('.ytSearchboxComponentSearchButton')}{background-color:${t('additive-background')};border-color:${t('outline')}}`;
+  // Descriptions and comments: text and links with YouTube's own mode's colors inlined.
+  const prose = ':is(ytd-text-inline-expander,ytd-comments) yt-attributed-string .ytAttributedStringLinkInheritColor[style*="color"]';
+  css += `${u(prose)}{color:${t('text-primary')}}
+${u(`${prose}:has(>.ytAttributedStringLinkCallToActionColor)`)}{color:${t('call-to-action')}}`;
   if (theme?.font) {
     const font = [`${page} body`, `${page} body *:not(.ytp-caption-segment)`];
     if (island) font.push(island, `${island} *:not(.ytp-caption-segment)`);
