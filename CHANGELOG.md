@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Themes are readable in more places: text and links that YouTube colors for its own light or dark mode now follow the theme on every page.
+
 ## 1.1.0
 
 **New**

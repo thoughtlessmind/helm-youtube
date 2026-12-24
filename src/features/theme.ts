@@ -1,6 +1,7 @@
 import type { Feature } from '../lib/features';
 import { getConfig, watchConfig } from '../lib/settings';
 import { addStyle } from '../lib/yt/ui';
+import { inlineColorRules } from './theme/inline-colors';
 import { slotTheme, type Mode, type Palette, type Theme, type ThemeMode } from './theme/themes';
 
 /**
@@ -139,13 +140,10 @@ function looks(theme: Theme | null, page: string, island?: string): string {
   // so once the video plays it paints a box with a hard edge over any other page color.
   css += `${page} :is(#cinematics,#cinematics-container){display:none!important}`;
   // A channel with a video banner: a white (or near-black) light behind the whole page and a cover over the
-  // banner until it plays, with the handle, counts, tick and link in colors for YouTube's own mode. Channels
-  // only: a playlist's header has the same parts over its artwork, where its own colors are right.
+  // banner until it plays. Channels only: a playlist's header has the same parts over its artwork.
   const channel = `${page} ytd-browse[page-subtype="channels"]`;
   css += `${channel} cinematic-container-view-model .ytLightContainerShapeRelativeContainer{display:none!important}
-${channel} .ytCinematicContainerViewModelSeamlessVideoBannerOverlay{background-color:${t('base-background')}}
-${channel} yt-page-header-view-model :is(.ytAttributedStringLinkInheritColor,.ytContentMetadataViewModelLeadingIcon)[style*="color"]{color:${t('text-primary')}}
-${channel} yt-page-header-view-model yt-attribution-view-model .ytAttributedStringLinkInheritColor[style*="color"]{color:${t('call-to-action')}}`;
+${channel} .ytCinematicContainerViewModelSeamlessVideoBannerOverlay{background-color:${t('base-background')}}`;
   // The search box (light, or `…Dark` classes set by JS), and colors inlined from the thumbnail in a
   // shade for YouTube's own mode: a hovered card's title/metadata, the playlist panel's selected
   // row (watch-page playlist, miniplayer queue), and a search result's key-moments bar.
@@ -157,10 +155,13 @@ ${u('.ytSearchboxComponentInputBox')}{background-color:${t('base-background')};b
 ${u('.ytSearchboxComponentInput')}{color:${t('text-primary')}}
 ${u('.ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus')}{border-color:${t('call-to-action')}}
 ${u('.ytSearchboxComponentSearchButton')}{background-color:${t('additive-background')};border-color:${t('outline')}}`;
-  // Descriptions and comments: text and links with YouTube's own mode's colors inlined.
-  const prose = ':is(ytd-text-inline-expander,ytd-comments) yt-attributed-string .ytAttributedStringLinkInheritColor[style*="color"]';
-  css += `${u(prose)}{color:${t('text-primary')}}
-${u(`${prose}:has(>.ytAttributedStringLinkCallToActionColor)`)}{color:${t('call-to-action')}}`;
+  // Text and links with a color for YouTube's own mode inlined. A forced theme can be over either mode.
+  for (const m of ['light', 'dark'] as const) {
+    if (page !== 'html' && page !== SCOPE[m].page) continue;
+    for (const { token, selector } of inlineColorRules(m)) {
+      css += `${under([SCOPE[m].page, SCOPE[m].island], selector)}{color:${t(token)}}`;
+    }
+  }
   if (theme?.font) {
     const font = [`${page} body`, `${page} body *:not(.ytp-caption-segment)`];
     if (island) font.push(island, `${island} *:not(.ytp-caption-segment)`);
