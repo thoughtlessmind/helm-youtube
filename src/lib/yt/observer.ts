@@ -7,8 +7,10 @@
  * features subscribe to coarse events here and we batch-dispatch on the
  * next idle tick.
  *
- * Subscribers run inside requestIdleCallback to keep the main thread
- * free for YouTube's video player.
+ * Subscribers run together inside requestIdleCallback to keep the main
+ * thread free for YouTube's video player, 100 ms after the first change of
+ * a burst. A throttle, not a debounce: a page that never stops changing
+ * still gets its callbacks.
  */
 export function createPageObserver() {
   const listeners = new Set<() => void>();
@@ -16,13 +18,19 @@ export function createPageObserver() {
 
   const flush = () => {
     scheduled = false;
-    for (const l of listeners) l();
+    for (const l of listeners) {
+      try {
+        l();
+      } catch (err) {
+        console.error('[helm] page observer listener failed', err);
+      }
+    }
   };
 
   const observer = new MutationObserver(() => {
     if (scheduled) return;
     scheduled = true;
-    requestIdleCallback(flush, { timeout: 200 });
+    setTimeout(() => requestIdleCallback(flush, { timeout: 200 }), 100);
   });
 
   // Scope to YouTube's main app root if available, falling back to body.
@@ -30,18 +38,11 @@ export function createPageObserver() {
   observer.observe(target, { childList: true, subtree: true });
 
   return {
-    /** For features that just want "the DOM changed, re-scan", debounced. */
+    /** For features that just want "the DOM changed, re-scan", batched. */
     onChange(listener: () => void): () => void {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const wrapped = () => {
-        clearTimeout(timer);
-        timer = setTimeout(listener, 100);
-      };
-      listeners.add(wrapped);
-      return () => {
-        clearTimeout(timer);
-        listeners.delete(wrapped);
-      };
+      const own = () => listener(); // the same function may subscribe twice
+      listeners.add(own);
+      return () => listeners.delete(own);
     },
     destroy() {
       observer.disconnect();

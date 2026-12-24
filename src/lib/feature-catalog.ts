@@ -3,7 +3,7 @@ import type { FeatureConfig, FeatureFlags } from './settings';
 /**
  * The feature list exactly as the popup's Settings page draws it: sections,
  * per-feature copy and icon, and the controls shown under a feature while it
- * is on. Settings renders from this; FirstRun reuses the icons.
+ * is on. Settings renders from this; setup and the popup's tiles reuse the icons.
  */
 
 export type FeatureId = keyof FeatureFlags;

@@ -29,7 +29,7 @@ Manifest V3 · Chrome 126+ · No account · No tracking
 
 ## Features
 
-Every feature can be switched on or off, and configured, from the toolbar popup. Everything is on from install except Focus mode, Feed filters, Grid density, Volume boost, Channel groups, Video notes and Theme. A short setup opens on install: what Helm already changed, a theme to try, and the extras.
+Every feature can be switched on or off, and configured, from the toolbar popup. Everything is on from install except Focus mode, Feed filters, Grid density, Volume boost, Channel groups, Video notes and Theme. A first-time setup opens on install: a short demo on a miniature YouTube, then one screen to pick features and colors with a live preview. Open it again from **Settings → Tools → Quick setup**.
 
 ### Clean up YouTube
 

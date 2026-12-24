@@ -13,7 +13,7 @@
     type QueueItem,
   } from '../../lib/queue';
   import type { FeatureId } from '../../lib/feature-catalog';
-  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, type FeatureFlags } from '../../lib/settings';
+  import { FEATURE_CONFIG_DEFAULTS, extensionEnabled, getConfig, getFlags, setFlag, watchFlags, type FeatureFlags } from '../../lib/settings';
   import Mark from './Mark.svelte';
   import NowPlaying from './NowPlaying.svelte';
   import Idle from './Idle.svelte';
@@ -51,6 +51,8 @@
   let playerTabId = $state<number | null>(null);
   /** The most recently used YouTube tab, for "Go to tab" when nothing plays. */
   let lastTab = $state.raw<Awaited<ReturnType<typeof youtubeTabs>>[number] | null>(null);
+  /** That tab was open before Helm was installed or updated: it needs a reload to pick Helm up. */
+  let stale = $state(false);
   /** The tab the card shows: the player tab, else the most recently used tab with a video. */
   let shown = $state<Playing | null>(null);
   /** Another tab that is playing ("Also playing in another tab"). Sticky once shown. */
@@ -72,6 +74,8 @@
       const live = states.filter((t): t is Playing => !!t.state);
       playerTabId = ptab;
       lastTab = tabs[0] ?? null;
+      // No answer at all (a tab without a video answers null).
+      stale = tabs[0]?.status === 'complete' && states[0].state === undefined;
       shown = live.find((t) => t.id === ptab) ?? live[0] ?? null;
       const rest = live.filter((t) => t.id !== shown?.id);
       other = rest.find((t) => t.id === other?.id) ?? rest.find((t) => !t.state.paused) ?? null;
@@ -86,6 +90,7 @@
       watchQueue((q) => (queue = q)),
       logItem.watch((l) => (log = l)),
       extensionEnabled.watch((on) => (enabled = on)),
+      watchFlags((f) => (flags = f)),
     ];
     void Promise.all([
       getQueue(),
@@ -332,7 +337,7 @@
         </section>
       {/if}
     {:else}
-      <Idle {flags} {queue} {log} {limitMin} tab={lastTab} {go} onPlay={playItem} onToggle={setOn} />
+      <Idle {flags} {queue} tab={lastTab} {stale} {go} onPlay={playItem} onToggle={setOn} />
       {#if queueOn}
         <QueueList bind:items={queue} st={null} onPlay={playItem} />
       {/if}

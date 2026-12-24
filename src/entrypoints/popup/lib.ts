@@ -1,4 +1,4 @@
-import type { FeatureId } from '../../lib/feature-catalog';
+import { ALL_FEATURES, type FeatureId } from '../../lib/feature-catalog';
 import { fmtDuration } from '../../lib/format';
 import { isNoTheme, type ThemeConfig } from '../../features/theme/themes';
 import { setConfig, setFlag } from '../../lib/settings';
@@ -10,20 +10,12 @@ export { fmtClock } from '../../lib/format';
 export { getLog, isoDate, logItem, type WatchLog } from '../../lib/yt/watch-tracker';
 
 /** `settings:<tab>` opens Settings on that tab. */
-export type Page = 'main' | 'settings' | `settings:${string}` | 'stats' | 'notes' | 'firstrun';
+export type Page = 'main' | 'settings' | `settings:${string}` | 'stats' | 'notes';
 
-export const FIRST_RUN_KEY = 'local:helm:first-run-seen' as const;
-
-/** Features to suggest while they're off: first run lists the ones off by default, the idle popup any that are off. */
-export const SUGGESTIONS: { id: FeatureId; name: string; desc: string }[] = [
-  { id: 'read-later-queue', name: 'Global queue', desc: 'One queue shared by every YouTube tab.' },
-  { id: 'watch-time', name: 'Watch time', desc: 'Daily stats with a gentle limit.' },
-  { id: 'sponsorblock', name: 'SponsorBlock auto-skip', desc: 'Skips sponsor reads and filler.' },
-  { id: 'theme', name: 'YouTube theme', desc: 'Recolor YouTube, light and dark mode each their own.' },
-  { id: 'focus-mode', name: 'Focus mode', desc: 'Hides feeds and recommendations.' },
-  { id: 'channel-groups', name: 'Channel groups', desc: 'Pick a group on Home to see just its videos.' },
-  { id: 'video-notes', name: 'Video notes', desc: 'Keep a private note on any video.' },
-];
+/** The switches shown as tiles in setup and on the idle popup: the ones people ask for first. The rest are in Settings. */
+export const TILES = (
+  ['hide-shorts', 'sponsorblock', 'read-later-queue', 'focus-mode', 'channel-groups', 'video-notes'] satisfies FeatureId[]
+).map((id) => ALL_FEATURES.find((f) => f.id === id)!);
 
 /** The date `back` days before today (0 = today). */
 export function dayAgo(back: number): Date {
@@ -57,16 +49,25 @@ export async function focusTab(tab: { id?: number; windowId?: number }) {
   if (tab.windowId != null) await browser.windows.update(tab.windowId, { focused: true });
 }
 
+let themeWrites: Promise<unknown> = Promise.resolve();
+
 /**
- * The theme sheet and first run's writes: the config, then the flag, which is on unless the config
+ * The theme sheet and setup's writes: the config, then the flag, which is on unless the config
  * recolors nothing (YouTube's own colors in both modes, Appearance Auto). Returns that flag at once,
  * for the caller's UI; the writes finish in the background.
  */
 export function saveTheme(cfg: ThemeConfig): boolean {
   const on = !isNoTheme(cfg);
-  void (on ? setConfig('theme', cfg) : Promise.resolve()).then(() => setFlag('theme', on));
+  // In order: a quick second pick must not finish before the first.
+  themeWrites = themeWrites
+    .then(() => (on ? setConfig('theme', cfg) : undefined))
+    .then(() => setFlag('theme', on))
+    .catch((err) => console.error('[helm] theme not saved', err));
   return on;
 }
 
 /** Opens youtube.com in a new tab. */
 export const openYouTube = (active = true) => browser.tabs.create({ url: 'https://www.youtube.com/', active });
+
+/** Opens the first-time setup in a tab. */
+export const openSetup = () => browser.tabs.create({ url: browser.runtime.getURL('/popup.html#setup') });

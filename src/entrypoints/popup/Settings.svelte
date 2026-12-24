@@ -15,10 +15,12 @@
     getFlags,
     setConfig,
     setFlag,
+    updateConfig,
+    watchFlags,
     type FeatureFlags,
   } from '../../lib/settings';
   import ThemeEditor from './ThemeEditor.svelte';
-  import { fmtMin, focusTab, getLog, minutesOn, minutesOver, youtubeTabs, type Page, type WatchLog } from './lib';
+  import { fmtMin, focusTab, getLog, minutesOn, minutesOver, openSetup, youtubeTabs, type Page, type WatchLog } from './lib';
 
   let { go, tab }: { go: (p: Page) => void; tab?: string } = $props();
 
@@ -64,7 +66,8 @@
 
   onMount(() => {
     void load();
-    return extensionEnabled.watch((on) => (enabled = on));
+    const offs = [extensionEnabled.watch((on) => (enabled = on)), watchFlags((f) => (flags = f))];
+    return () => offs.forEach((off) => off());
   });
 
   const q = $derived(query.trim().toLowerCase());
@@ -86,11 +89,10 @@
 
   async function setOpt(f: CatalogEntry, key: string, value: unknown) {
     const id = f.id as ConfigId;
-    // Merge into what's stored now, not what loaded on open: the page writes some keys itself
+    cfg[id] = { ...cfg[id], [key]: value };
+    // Merged into what's stored now, not what loaded on open: the page writes some keys itself
     // (speed chip's rate, queue panel's collapsed state, channel-groups' youtubeChips).
-    const next = { ...(await getConfig(id)), [key]: value };
-    cfg[id] = next;
-    await setConfig(id, next as never);
+    await updateConfig(id, { [key]: value } as never);
   }
 
   async function setTheme(next: ThemeConfig) {
@@ -204,6 +206,7 @@
               {@const on = !!flags[f.id]}
               <div class="feat row-line">
                 <label class="fhead">
+                  <svg class="ficon" class:on viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon}></path></svg>
                   <span class="ftext">
                     <span class="fname">{f.name}</span>
                     <span class="fdesc">{f.desc}</span>
@@ -322,6 +325,13 @@
     </div>
 
     {#if !q && current === 'Tools'}
+      <button class="card again" onclick={openSetup}>
+        <span class="ftext">
+          <span class="fname">Quick setup</span>
+          <span class="fdesc">Choose again with a live preview.</span>
+        </span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+      </button>
       <section aria-label="Backup">
         <div class="sechead"><h2>Backup</h2></div>
         <div class="card backup">
@@ -415,6 +425,27 @@
     align-items: flex-start;
     gap: 12px;
     cursor: pointer;
+  }
+  .ficon {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    flex-shrink: 0;
+    color: var(--faint);
+  }
+  .ficon.on {
+    color: var(--text);
+  }
+  .again {
+    width: 100%;
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+  .again:hover {
+    background: var(--s2);
   }
   .ftext {
     flex-grow: 1;

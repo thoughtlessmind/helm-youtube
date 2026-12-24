@@ -78,7 +78,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Opened in a tab (#setup, #settings; main.ts sets .tab): the popup-sized page sits centred. */
+/* Setup (#setup) is a page of its own, not the popup. */
+html.setup,
+html.setup body {
+  width: auto;
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+
+/* Opened in a tab (#settings; main.ts sets .tab): the popup-sized page sits centred. */
 html.tab {
   width: auto;
   height: 100%;

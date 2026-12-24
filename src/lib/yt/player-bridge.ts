@@ -1,6 +1,6 @@
 import type { PlayerState, TabMessage } from '../messages';
 import { getWatchChannel, isWatchPage } from './video';
-import { getVideo, miniplayerText, playerVideoId, watchMetaCurrent } from './player';
+import { getVideo, isAdShowing, miniplayerText, playerVideoId, watchMetaCurrent } from './player';
 
 /** The watch page's title, or '' while the page still shows the previous video's metadata. */
 export const watchTitle = () =>
@@ -63,7 +63,8 @@ export function installPlayerBridge(): void {
         reply(!!v);
         return true;
       case 'player-seek':
-        if (v) {
+        // An ad plays in the same <video>: the popup must not skip it or speed it up.
+        if (v && !isAdShowing()) {
           const t = msg.to ?? v.currentTime + (msg.by ?? 0);
           v.currentTime = Math.max(0, Math.min(t, v.duration || t));
         }
@@ -71,7 +72,7 @@ export function installPlayerBridge(): void {
         return true;
       case 'player-rate':
         // Chrome's media range is 1/16–16. Same path as YouTube's own menu, so playback-speed saves it per channel.
-        if (v && msg.rate >= 0.0625 && msg.rate <= 16) v.playbackRate = msg.rate;
+        if (v && !isAdShowing() && msg.rate >= 0.0625 && msg.rate <= 16) v.playbackRate = msg.rate;
         reply(!!v);
         return true;
       case 'play-video':
