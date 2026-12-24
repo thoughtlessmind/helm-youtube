@@ -1,4 +1,5 @@
 import { storage } from '#imports';
+import { locked } from './locked';
 import { watchUrl } from './queue';
 
 /**
@@ -30,12 +31,38 @@ const withKey = <T>(map: Record<string, T>, id: string, value: T | null | undefi
 };
 
 /** Saves one note (and its info) into what's stored now; blank text deletes both. */
-export async function saveNote(videoId: string, text: string, info?: NoteInfo): Promise<void> {
-  const [notes, infos] = await Promise.all([notesItem.getValue(), notesInfoItem.getValue()]);
-  await storage.setItems([
-    { item: notesItem, value: withKey(notes, videoId, text) },
-    { item: notesInfoItem, value: withKey(infos, videoId, text ? info : null) },
-  ]);
+export function saveNote(videoId: string, text: string, info?: NoteInfo): Promise<void> {
+  return locked(async () => {
+    const [notes, infos] = await Promise.all([notesItem.getValue(), notesInfoItem.getValue()]);
+    await storage.setItems([
+      { item: notesItem, value: withKey(notes, videoId, text) },
+      { item: notesInfoItem, value: withKey(infos, videoId, text ? info : null) },
+    ]);
+  });
+}
+
+/** Puts a deleted note back, unless one was written on the video since: that one wins. */
+export function restoreNote(videoId: string, text: string, info?: NoteInfo): Promise<void> {
+  return locked(async () => {
+    const [notes, infos] = await Promise.all([notesItem.getValue(), notesInfoItem.getValue()]);
+    if (notes[videoId]) return;
+    await storage.setItems([
+      { item: notesItem, value: withKey(notes, videoId, text) },
+      { item: notesInfoItem, value: withKey(infos, videoId, info) },
+    ]);
+  });
+}
+
+/** Adds looked-up titles to notes that still exist and still have none. */
+export function addTitles(found: Record<string, Pick<NoteInfo, 'title' | 'channelName'>>): Promise<void> {
+  return locked(async () => {
+    const [notes, infos] = await Promise.all([notesItem.getValue(), notesInfoItem.getValue()]);
+    const next = { ...infos };
+    for (const [id, f] of Object.entries(found)) {
+      if (notes[id] && !next[id]?.title) next[id] = { ...f, updatedAt: next[id]?.updatedAt ?? 0 };
+    }
+    await notesInfoItem.setValue(next);
+  });
 }
 
 export interface NotePart {

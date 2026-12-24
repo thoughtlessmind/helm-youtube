@@ -1,3 +1,4 @@
+import { serveLocks } from '../lib/locked';
 import { getPlayerTabId, setPlayerTabId } from '../lib/queue';
 
 // Content-script fetches run with youtube.com's origin and are blocked
@@ -6,6 +7,8 @@ import { getPlayerTabId, setPlayerTabId } from '../lib/queue';
 const ALLOWED_HOSTS = new Set(['sponsor.ajay.app']);
 
 export default defineBackground(() => {
+  serveLocks();
+
   // Content scripts read/watch the player tab id in session storage. `whoami`
   // answers only after this, so a tab that asked first can then read it.
   const sessionReady = Promise.resolve(

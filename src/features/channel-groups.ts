@@ -23,7 +23,7 @@
 import { mount, unmount, type Component } from 'svelte';
 import type { Feature } from '../lib/features';
 import type { TabMessage } from '../lib/messages';
-import { getConfig, setConfig, watchConfig } from '../lib/settings';
+import { getConfig, updateConfig, watchConfig } from '../lib/settings';
 import {
   cardChannel,
   currentFeed,
@@ -233,7 +233,7 @@ const feature: Feature = {
 
     function swapChips(): void {
       store.youtubeChips = !store.youtubeChips;
-      void setConfig(ID, { youtubeChips: store.youtubeChips });
+      void updateConfig(ID, { youtubeChips: store.youtubeChips });
       syncFeed();
     }
 

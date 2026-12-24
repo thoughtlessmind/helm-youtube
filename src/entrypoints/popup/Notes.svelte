@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { saveFile } from '../../lib/download';
   import { sendToTab, type PlayerState } from '../../lib/messages';
-  import { noteParts, notesInfoItem, notesItem, notesMarkdown, saveNote, type NoteInfo, type Notes, type NotesInfo } from '../../lib/notes';
+  import { addTitles, noteParts, notesInfoItem, notesItem, notesMarkdown, restoreNote, saveNote, type NoteInfo, type Notes, type NotesInfo } from '../../lib/notes';
   import { videoInfo } from '../../lib/oembed';
   import { pool } from '../../lib/pool';
   import { thumbUrl, watchUrl } from '../../lib/queue';
@@ -25,14 +25,8 @@
   async function fillTitles() {
     const ids = Object.keys(notes).filter((id) => !infos[id]?.title);
     const found = await pool(ids, 4, videoInfo);
-    if (!found.some(Boolean)) return;
-    const [curNotes, cur] = await Promise.all([notesItem.getValue(), notesInfoItem.getValue()]);
-    const next = { ...cur };
-    ids.forEach((id, i) => {
-      const f = found[i];
-      if (f && curNotes[id] && !next[id]?.title) next[id] = { ...f, updatedAt: next[id]?.updatedAt ?? 0 };
-    });
-    await notesInfoItem.setValue(next);
+    const titles = Object.fromEntries(ids.flatMap((id, i) => (found[i] ? [[id, found[i]]] : [])));
+    if (Object.keys(titles).length) await addTitles(titles);
   }
 
   onMount(() => {
@@ -95,8 +89,7 @@
   async function undo() {
     const d = deleted;
     deleted = null;
-    // A note written on the video since then wins.
-    if (d && !(await notesItem.getValue())[d.videoId]) await saveNote(d.videoId, d.text, d.info);
+    if (d) await restoreNote(d.videoId, d.text, d.info);
   }
 
   const doExport = () =>

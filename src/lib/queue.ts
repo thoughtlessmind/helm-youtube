@@ -1,11 +1,9 @@
 import { storage } from '#imports';
+import { locked } from './locked';
 
 /**
  * The global queue — one list shared by every YouTube tab in the profile
  * Played items stay, with a ✓.
- *
- * ponytail: read-modify-write from any tab; two tabs writing in the same
- * tick can drop one change. Route writes through the SW if that ever bites.
  */
 
 export interface QueueItem {
@@ -33,18 +31,18 @@ export async function getQueue(): Promise<QueueItem[]> {
   return (await storage.getItem<QueueItem[]>(QUEUE_KEY)) ?? [];
 }
 
-export function setQueue(items: QueueItem[]): Promise<void> {
-  return storage.setItem(QUEUE_KEY, items);
-}
-
 export function watchQueue(cb: (items: QueueItem[]) => void): () => void {
   return storage.watch<QueueItem[]>(QUEUE_KEY, (v) => cb(v ?? []));
 }
 
-async function update(fn: (items: QueueItem[]) => QueueItem[]): Promise<QueueItem[]> {
-  const next = fn(await getQueue());
-  await setQueue(next);
-  return next;
+/** Every change to the queue goes through here. `fn` returns `items` itself when there is nothing to do. */
+function update(fn: (items: QueueItem[]) => QueueItem[]): Promise<QueueItem[]> {
+  return locked(async () => {
+    const items = await getQueue();
+    const next = fn(items);
+    if (next !== items) await storage.setItem(QUEUE_KEY, next);
+    return next;
+  });
 }
 
 /** Appends unless already queued-and-unplayed; a played duplicate is re-queued unplayed at the end. */
@@ -113,10 +111,11 @@ export async function playNext(videoId: string, afterVideoId?: string | null): P
 }
 
 export async function markPlayed(videoId: string): Promise<void> {
-  const items = await getQueue();
-  const it = items.find((i) => i.videoId === videoId);
-  if (!it || it.playedAt) return;
-  await setQueue(items.map((i) => (i === it ? { ...i, playedAt: Date.now() } : i)));
+  await update((items) => {
+    const it = items.find((i) => i.videoId === videoId);
+    if (!it || it.playedAt) return items;
+    return items.map((i) => (i === it ? { ...i, playedAt: Date.now() } : i));
+  });
 }
 
 /** Drops played items, except `keepId` (the video playing now, already marked played). */

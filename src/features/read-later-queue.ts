@@ -19,7 +19,7 @@ import {
 } from '../lib/queue';
 import { myTabId } from '../lib/messages';
 import { videoInfo } from '../lib/oembed';
-import { getConfig, setConfig, watchConfig, type FeatureConfig } from '../lib/settings';
+import { getConfig, updateConfig, watchConfig, type FeatureConfig } from '../lib/settings';
 import { onKey } from '../lib/yt/keys';
 import { flashToast } from '../lib/yt/toast';
 import { createHost } from '../lib/yt/ui';
@@ -86,7 +86,7 @@ const feature: Feature = {
     let panel: { host: HTMLElement; app: { update(s: PanelState): void }; offObserver: () => void } | null = null;
 
     const saveConfig = (patch: Partial<FeatureConfig['read-later-queue']>) =>
-      setConfig('read-later-queue', { ...config, ...patch });
+      updateConfig('read-later-queue', patch);
 
     const panelState = (): PanelState => ({
       items,
