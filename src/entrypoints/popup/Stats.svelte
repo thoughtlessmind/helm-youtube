@@ -155,7 +155,7 @@
         <div class="ends"><span>0</span><span>{fmtMin(limit)} limit</span></div>
       {/if}
       {#if finding}<p class="finding">{finding}</p>{/if}
-      <button class="link" onclick={() => go('settings:Watch time')}>
+      <button class="link" onclick={() => go('settings:Library')}>
         {limit ? 'Change daily limit' : 'Set a daily limit'}
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
       </button>

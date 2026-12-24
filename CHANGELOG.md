@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Focus button:** turn Focus mode on from the top of the popup with one click, for 30 minutes, an hour or until you turn it off.
+- Focus mode keeps the side column in YouTube's side-rail layout, where Description and Comments open.
+- Settings: Watch time is under Library, and Theme opens the same picker as the top of the popup.
 - A note says "Saved" only once it is, and tells you if it couldn't be saved.
 
 ## 1.1.1

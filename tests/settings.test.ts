@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { importBackup } from '../src/lib/backup';
 import { DEFAULT_THEME, normalizeThemeConfig } from '../src/features/theme/themes';
-import { getConfig, getFlags, setFlag, updateConfig } from '../src/lib/settings';
+import { endFocusIfOver, getConfig, getFlags, setFlag, setFocus, updateConfig } from '../src/lib/settings';
 
 beforeEach(() => fakeBrowser.reset());
 
@@ -45,5 +45,40 @@ describe('theme settings from Helm 1.0', () => {
 
   it('falls back to the default for a theme that does not exist', () => {
     expect(normalizeThemeConfig({ light: 'gone', dark: 'off', mode: 'dim' as never })).toEqual({ light: DEFAULT_THEME, dark: 'off' });
+  });
+});
+
+describe('Focus mode timer', () => {
+  const state = async () => [(await getFlags())['focus-mode'], (await getConfig('focus-mode')).until];
+
+  it('ends once its time is up, and keeps what it hides', async () => {
+    await updateConfig('focus-mode', { comments: true });
+    await setFocus(true, Date.now() + 60_000);
+    await endFocusIfOver();
+    expect((await state())[0]).toBe(true);
+    await setFocus(true, Date.now() - 1);
+    await endFocusIfOver();
+    expect(await state()).toEqual([false, 0]);
+    expect((await getConfig('focus-mode')).comments).toBe(true);
+  });
+
+  it('never ends by itself without a timer', async () => {
+    await setFocus(true);
+    await endFocusIfOver();
+    expect(await state()).toEqual([true, 0]);
+  });
+
+  it('forgets an old timer when switched on in Settings', async () => {
+    await setFocus(true, Date.now() - 1);
+    await setFlag('focus-mode', true);
+    await endFocusIfOver();
+    expect(await state()).toEqual([true, 0]);
+  });
+
+  it('keeps a new timer set while a tab was ending the old one', async () => {
+    await setFocus(true, Date.now() - 1);
+    const later = Date.now() + 60_000;
+    await Promise.all([setFocus(true, later), endFocusIfOver(), endFocusIfOver()]);
+    expect(await state()).toEqual([true, later]);
   });
 });

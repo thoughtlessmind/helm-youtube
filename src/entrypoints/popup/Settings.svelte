@@ -13,13 +13,12 @@
     extensionEnabled,
     getConfig,
     getFlags,
-    setConfig,
     setFlag,
     updateConfig,
     watchFlags,
     type FeatureFlags,
   } from '../../lib/settings';
-  import ThemeEditor from './ThemeEditor.svelte';
+  import ThemeChip from './ThemeChip.svelte';
   import { fmtMin, focusTab, getLog, minutesOn, minutesOver, openSetup, youtubeTabs, type Page, type WatchLog } from './lib';
 
   let { go, tab }: { go: (p: Page) => void; tab?: string } = $props();
@@ -101,11 +100,6 @@
     // Merged into what's stored now, not what loaded on open: the page writes some keys itself
     // (speed chip's rate, queue panel's collapsed state, channel-groups' youtubeChips).
     await updateConfig(id, { [key]: value } as never);
-  }
-
-  async function setTheme(next: ThemeConfig) {
-    cfg.theme = next as unknown as Cfg;
-    await setConfig('theme', next);
   }
 
   const minutes = (v: string) => Math.max(0, Math.floor(Number(v)) || 0);
@@ -206,21 +200,31 @@
               <h2>{s.title}</h2>
             {:else}
               <span>{s.features.filter((f) => flags[f.id]).length} of {s.features.length} on</span>
-              <span>Saved as you go</span>
             {/if}
           </div>
           <div class="list">
             {#each s.features as f (f.id)}
               {@const on = !!flags[f.id]}
               <div class="feat row-line">
-                <label class="fhead">
+                {#snippet head()}
                   <svg class="ficon draw" class:on viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon} pathLength="1"></path></svg>
                   <span class="ftext">
                     <span class="fname">{f.name}</span>
                     <span class="fdesc">{f.desc}</span>
                   </span>
-                  <input class="sw" type="checkbox" role="switch" checked={on} onchange={() => toggle(f)} />
-                </label>
+                {/snippet}
+                {#if f.id === 'theme'}
+                  <!-- The header's picker: it switches the theme on and off by itself. -->
+                  <div class="fhead">
+                    {@render head()}
+                    <ThemeChip bind:on={flags.theme} bind:cfg={() => cfg.theme as unknown as ThemeConfig, (v) => (cfg.theme = v as unknown as Cfg)} />
+                  </div>
+                {:else}
+                  <label class="fhead">
+                    {@render head()}
+                    <input class="sw" type="checkbox" role="switch" checked={on} onchange={() => toggle(f)} />
+                  </label>
+                {/if}
                 {#if f.controls}
                   <div class="fold" class:open={on} inert={!on}><div class="opts">
                     {#each f.controls as c, ci (ci)}
@@ -305,8 +309,6 @@
                             {/each}
                           </div>
                         </div>
-                      {:else if c.type === 'theme-editor'}
-                        <ThemeEditor value={cfg.theme as unknown as ThemeConfig} onchange={setTheme} />
                       {:else if c.type === 'manage-groups'}
                         <div class="kv">
                           <span class="muted">{groupsLine}</span>

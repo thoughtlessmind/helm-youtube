@@ -2,6 +2,8 @@ import { mount, unmount } from 'svelte';
 import { storage } from '#imports';
 import type { Feature } from '../lib/features';
 import {
+  endFocusIfOver,
+  focusOver,
   getConfig,
   getEnabledFeatures,
   watchConfig,
@@ -22,12 +24,13 @@ import CalmHome, { type CalmState } from './focus-mode/CalmHome.svelte';
  *   recommendations → only the watch-next list is hidden (+ a quiet "Show once" line); #secondary
  *                     stays for engagement panels, live chat and our queue panel.
  *   comments, metadata (view counts + upload dates).
+ * `until` in the config is the popup's timer: the tab turns the feature off when it's reached.
  */
 
 const HOME_GRID = 'ytd-browse[page-subtype="home"]:not([hidden]) ytd-rich-grid-renderer';
 const RELATED = 'ytd-watch-flexy:not([hidden]) #related';
 
-type Surface = keyof FeatureConfig['focus-mode'];
+type Surface = Exclude<keyof FeatureConfig['focus-mode'], 'until'>;
 
 const CSS: Record<Surface, string> = {
   homeFeed: `
@@ -39,6 +42,7 @@ ytd-browse[page-subtype="home"] ytd-rich-grid-renderer { display: none !importan
    * recommendations are hidden and the column collapses unless one of those is there (the
    * "Show once" line shows only when #related sits below the player). The autoplay "Up next"
    * countdown stays, so autoplay can still be cancelled.
+   * In YouTube's side-rail layout the column always stays: Description and Comments open there.
    */
   recommendations: `
 ytd-watch-next-secondary-results-renderer,
@@ -46,7 +50,7 @@ ytd-watch-flexy ytd-merch-shelf-renderer,
 ytd-watch-flexy ytd-ticket-shelf-renderer {
   display: none !important;
 }
-ytd-watch-flexy[role="main"] #secondary:not(:has(
+ytd-watch-flexy[role="main"]:not([side-rail-with-border]) #secondary:not(:has(
   ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"],
   ytd-live-chat-frame,
   ytd-playlist-panel-renderer:not([hidden]),
@@ -92,6 +96,8 @@ const LINE_HTML = `<div class="line">${EYE_OFF}${EYE}<span class="msg"></span><s
 const feature: Feature = {
   async setup(ctx) {
     let cfg = await getConfig('focus-mode');
+    // The time ran out while no YouTube tab was open. Turning it off comes back as a teardown.
+    if (focusOver(cfg)) return void endFocusIfOver();
     /** "Show it once" on home — reset when we leave home. */
     let feedShown = false;
     /** Video whose recommendations were revealed with "Show once". */
@@ -214,8 +220,23 @@ const feature: Feature = {
     };
     refresh();
 
+    // ---- Timer ----
+    let timer = 0;
+    const checkTime = () => {
+      if (focusOver(cfg)) void endFocusIfOver();
+    };
+    const arm = () => {
+      clearTimeout(timer);
+      // setTimeout's limit is 24.8 days; past it, it would fire at once.
+      if (cfg.until) timer = window.setTimeout(checkTime, Math.min(Math.max(0, cfg.until - Date.now()) + 50, 2 ** 31 - 1));
+    };
+    arm();
+    // Timers stand still while the computer sleeps: look again when the tab is back.
+    document.addEventListener('visibilitychange', checkTime);
+
     const offConfig = watchConfig('focus-mode', (next) => {
       cfg = next;
+      arm();
       refresh();
     });
     const offNav = ctx.navigation.onNavigate(() => {
@@ -226,9 +247,12 @@ const feature: Feature = {
     const offChange = ctx.observer.onChange(() => {
       ensureCalm();
       renderLine();
+      checkTime();
     });
 
     return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', checkTime);
       offConfig();
       offNav();
       offChange();

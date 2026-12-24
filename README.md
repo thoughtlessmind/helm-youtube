@@ -37,7 +37,7 @@ Every feature can be switched on or off, and configured, from the toolbar popup.
 |---|---|
 | **Hide Shorts** | Removes Shorts from Home, search, the sidebar and channel pages. |
 | **Hide Playables** | Removes Playables games from Home, the sidebar and feeds. |
-| **Focus mode** | Hides the parts built to keep you scrolling: the Home feed, recommendations next to videos, comments, and view counts and dates. Each one is a separate option. |
+| **Focus mode** | Hides the parts built to keep you scrolling: the Home feed, recommendations next to videos, comments, and view counts and dates. Each one is a separate option. Turn it on with one click in the popup, for 30 minutes, an hour or until you turn it off. |
 | **Feed filters** | Hides videos by title keyword or by length, and hides videos you've already watched. |
 | **Grid density** | Sets how many videos fit in a row on Home and YouTube's other video grids. |
 
@@ -89,6 +89,7 @@ Each works while its feature is on, and is ignored while you're typing in a text
 
 - **Now playing:** the video in your queue's player tab (or another YouTube tab), with play/pause, 10-second skips, seeking, speed, previous/next and a jump to the tab. Another YouTube tab that's playing shows below it.
 - **Queue:** reorder by dragging or with the arrow keys, play a video now or next, or remove it.
+- **Focus:** one click turns Focus mode on, with an optional timer. The button shows the time left.
 - **Watch time:** today's total in the header; open it for the last 7 days, your most-watched channels and the daily limit.
 - **Notes:** every video note in one searchable list. Pick a time in a note to go to that moment, or export them as Markdown.
 - **Theme:** switch themes from the header.
