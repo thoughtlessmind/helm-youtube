@@ -4,7 +4,7 @@ Helm: an MV3 Chrome extension that adds UX and power-user features to youtube.co
 
 ## Dev loop
 
-- `npm run check` = svelte-check + WCAG contrast of every theme palette. Load unpacked from `.output/chrome-mv3-dev/` (dev) or `.output/chrome-mv3/` (build).
+- `npm run check` = svelte-check + WCAG contrast of every theme palette. `npm test` = the data tests in `tests/` (Vitest with a fake `browser`). CI runs both and the build on every pull request. Load unpacked from `.output/chrome-mv3-dev/` (dev) or `.output/chrome-mv3/` (build).
 - Run dev as `tail -f /dev/null | npm run dev`; without stdin WXT exits after the first reload. The gitignored `web-ext.config.ts` (`disabled: true`) stops WXT launching a signed-out browser; after a dev-server restart, click ↻ on the extension.
 - Manifest/SW changes need a manual extension reload. After a content-script rebuild, reload the YouTube tab. If the watcher misses an edit, `touch src/entrypoints/youtube.content.ts`.
 - One build at a time: each rewrites `.wxt/tsconfig.json`, and concurrent builds corrupt it. `YTP_OUT_DIR=<dir>` only changes the output dir.
@@ -46,6 +46,8 @@ Use the wxt `storage` helper (`storage.getItem('sync:…')`, `storage.watch`), n
 - `sync` (small, roams): `featureFlags`, `extensionEnabled`, `config:<id>`.
 - `local`: bulky data, always under `helm:*`. Backup/export (`src/lib/backup.ts`) only picks up Helm's own prefixes.
 - `session`: `helm:player-tab`.
+
+Any read-change-write of stored data runs inside `locked()` (`src/lib/locked.ts`), or a change made at the same moment in another tab or the popup is lost. Never nest it. `setFlag`, `updateConfig` and the queue, notes and channel-group helpers already do this; use them instead of `setItem`.
 
 ## Execution contexts
 

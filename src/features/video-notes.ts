@@ -55,7 +55,8 @@ const feature: Feature = {
     let open = false;
     let dirty = false;
     let timer = 0;
-    let writes = Promise.resolve();
+    /** Saves on their way to storage. */
+    let saving = 0;
     let offTime = () => {};
 
     const btnHost = createHost('ytp-notes', BTN_CSS, `<button class="ytp-btn" type="button" aria-pressed="false" aria-label="Notes">${NOTE_ICON}<span>Notes</span></button>`);
@@ -130,10 +131,18 @@ const feature: Feature = {
       return { title: known?.title ?? '', channelName: known?.channelName ?? '', updatedAt: Date.now() };
     };
 
-    /** Write the textarea to storage now. Writes are chained so two flushes can't race. */
+    /** Write the textarea to storage now. */
     const flush = (unloading = false) => {
       clearTimeout(timer);
-      if (!dirty || !vid) return;
+      // Tab closing: the save's own read wouldn't come back in time, so our copy (kept current by the
+      // watch) goes out now — once the first read has filled it, or it would drop every other note.
+      // That includes a save still waiting its turn.
+      const writeCopy = () =>
+        void storage.setItems([
+          { item: notesItem, value: notes },
+          { item: notesInfoItem, value: infos },
+        ]);
+      if (!dirty || !vid) return void (unloading && loaded && saving && writeCopy());
       dirty = false;
       const id = vid;
       const text = ta.value.trim() ? ta.value : '';
@@ -146,17 +155,11 @@ const feature: Feature = {
         delete infos[id];
       }
       status.textContent = 'Saved just now';
-      // Tab closing: the read below wouldn't come back in time, so our copy (kept current by the
-      // watch) goes out now — once the first read has filled it, or it would drop every other note.
-      if (unloading && loaded) {
-        return void storage.setItems([
-          { item: notesItem, value: notes },
-          { item: notesInfoItem, value: infos },
-        ]);
-      }
-      writes = writes
-        .then(() => saveNote(id, text, info))
-        .catch((err) => console.error('[helm] video-notes: write failed', err));
+      if (unloading && loaded) return writeCopy();
+      saving++;
+      void saveNote(id, text, info)
+        .catch((err) => console.error('[helm] video-notes: write failed', err))
+        .finally(() => saving--);
     };
     const onPageHide = () => flush(true);
 

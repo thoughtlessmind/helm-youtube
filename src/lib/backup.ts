@@ -1,4 +1,5 @@
 import { storage } from '#imports';
+import { locked } from './locked';
 import { FEATURE_CONFIG_DEFAULTS, FEATURE_DEFAULTS, migrateConfig, type FeatureConfig } from './settings';
 
 /**
@@ -111,6 +112,9 @@ function cleanSync(sync: Record<string, unknown>): Record<string, unknown> {
 export async function importBackup(data: BackupData): Promise<void> {
   const local = Object.entries(data.local).filter(([k, v]) => k.startsWith('helm:') && (LOCAL_SHAPES[k]?.(v) ?? true));
   // Sync first: if it fails (e.g. an item over the sync quota), the local data is still untouched.
-  await storage.setItems(Object.entries(cleanSync(data.sync)).map(([k, value]) => ({ key: `sync:${k}` as const, value })));
-  await storage.setItems(local.map(([k, value]) => ({ key: `local:${k}` as const, value })));
+  // In turn with every other change: one already under way would write its old copy over what we restore.
+  await locked(async () => {
+    await storage.setItems(Object.entries(cleanSync(data.sync)).map(([k, value]) => ({ key: `sync:${k}` as const, value })));
+    await storage.setItems(local.map(([k, value]) => ({ key: `local:${k}` as const, value })));
+  });
 }

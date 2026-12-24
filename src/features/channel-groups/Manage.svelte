@@ -7,10 +7,10 @@
   import { Reorder, moveItem } from '../../lib/reorder.svelte';
   import {
     FAV,
+    changeGroups,
     channelCount,
     createGroup,
     isDuplicateName,
-    saveGroups,
     store,
     updateGroup,
     type Group,
@@ -52,7 +52,10 @@
   // ── Reorder: drag, arrow keys on the grip, ↑/↓ buttons ────────────────
   function moveTo(id: string, to: number) {
     const list = moveItem(groups, at(id), to);
-    saveGroups(list);
+    changeGroups((cur) => {
+      const from = cur.findIndex((g) => g.id === id);
+      return from < 0 ? cur : moveItem(cur, from, to);
+    });
     announce = `${list[to].name} moved to position ${to + 1} of ${list.length}`;
   }
   const ro = new Reorder({ ids: () => groups.map((g) => g.id), move: moveTo, root: () => root });
@@ -124,7 +127,7 @@
     if (g.id === FAV) return;
     const i = at(g.id);
     const rest = groups.filter((x) => x.id !== g.id);
-    saveGroups(rest);
+    changeGroups((cur) => cur.filter((x) => x.id !== g.id));
     if (renaming === g.id) renaming = null;
     pending = { g, i };
     clearTimeout(toastTimer);
@@ -136,9 +139,7 @@
     const p = pending;
     if (!p) return;
     clearTimeout(toastTimer);
-    const list = [...groups];
-    list.splice(Math.min(p.i, list.length), 0, p.g);
-    saveGroups(list);
+    changeGroups((cur) => (cur.some((x) => x.id === p.g.id) ? cur : cur.toSpliced(p.i, 0, p.g)));
     pending = null;
     announce = `Restored “${p.g.name}”`;
     focus(`[data-del="${p.g.id}"]`);

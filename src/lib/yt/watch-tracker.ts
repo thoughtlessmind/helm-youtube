@@ -1,4 +1,5 @@
 import { storage } from '#imports';
+import { locked } from '../locked';
 import type { YTContext } from './context';
 import { getWatchChannel, type ChannelRef } from './video';
 import { getVideo, isAdShowing, miniplayerChannel, onVideoEvent, playerVideoId, watchMetaCurrent } from './player';
@@ -36,8 +37,6 @@ let pendingSeconds = 0;
 let channel: ChannelRef | null = null;
 /** Start of the current counting stretch; null while not counting. */
 let lastTick: number | null = null;
-/** Tail of the storage write chain — writes run one at a time so none is lost. */
-let writes: Promise<void> = Promise.resolve();
 
 /** The watch page's channel (null while its metadata still shows the previous video's), else the miniplayer's. */
 const currentChannel = () => (watchMetaCurrent() ? getWatchChannel() : miniplayerChannel());
@@ -58,7 +57,8 @@ function stopCounting(): void {
   lastTick = null;
 }
 
-async function record(seconds: number, ch: ChannelRef | null): Promise<void> {
+/** Adds watched seconds to today and to the channel. Exported for tests. */
+export async function record(seconds: number, ch: ChannelRef | null): Promise<void> {
   const [logItem, chItem] = await storage.getItems([LOG_KEY, CHANNELS_KEY]);
   const log: WatchLog = logItem.value ?? {};
   const totals: ChannelTotals = chItem.value ?? {};
@@ -85,20 +85,24 @@ async function record(seconds: number, ch: ChannelRef | null): Promise<void> {
 }
 
 /** Writes pending seconds. Seconds and channel are captured synchronously. */
-function flush(): void {
+function flush(unloading = false): void {
   tick();
   if (pendingSeconds <= 0) return;
   const seconds = pendingSeconds;
   const ch = channel;
   pendingSeconds = 0;
-  writes = writes
-    .then(() => record(seconds, ch))
-    .catch((err) => console.error('[helm] watch-tracker: write failed', err));
+  const write = () => record(seconds, ch);
+  // Tab closing: no time to wait for a turn.
+  void (unloading ? write() : locked(write)).catch((err) => console.error('[helm] watch-tracker: write failed', err));
 }
 
 const stop = () => {
   stopCounting();
   flush();
+};
+const onPageHide = () => {
+  stopCounting();
+  flush(true);
 };
 
 /** Starts tracking; returns stop (flushes and removes every listener). */
@@ -122,7 +126,7 @@ export function startTracking(ctx: YTContext): () => void {
   };
 
   document.addEventListener('visibilitychange', sync);
-  window.addEventListener('pagehide', stop);
+  window.addEventListener('pagehide', onPageHide);
   // The miniplayer moves on (queue, autoplay) without a navigation: play catches that.
   const offNav = ctx.navigation.onNavigate(sync);
   // YouTube may swap the <video>; watch metadata (channel) renders late.
@@ -131,7 +135,7 @@ export function startTracking(ctx: YTContext): () => void {
   // An ad and the video swap src on one <video>: playing marks either one starting.
   const offPlaying = onVideoEvent('playing', sync);
   const offPause = onVideoEvent('pause', sync);
-  const flushTimer = setInterval(flush, FLUSH_INTERVAL_MS);
+  const flushTimer = setInterval(() => flush(), FLUSH_INTERVAL_MS);
 
   sync();
 
@@ -142,7 +146,7 @@ export function startTracking(ctx: YTContext): () => void {
     stop();
     channel = null;
     document.removeEventListener('visibilitychange', sync);
-    window.removeEventListener('pagehide', stop);
+    window.removeEventListener('pagehide', onPageHide);
     offNav();
     offChange();
     clearInterval(flushTimer);

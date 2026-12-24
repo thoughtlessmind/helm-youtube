@@ -4,6 +4,7 @@
  */
 
 import { storage } from '#imports';
+import { locked } from '../../lib/locked';
 import type { ChannelRef } from '../../lib/yt/video';
 
 export interface Group {
@@ -57,9 +58,10 @@ export async function loadGroups(onChange: () => void): Promise<() => void> {
   });
 }
 
-export function saveGroups(next: Group[]): void {
-  store.groups = next;
-  void storage.setItem(KEY, next);
+/** Applies `change` here at once, then to what's stored, which another tab may have changed since. */
+export function changeGroups(change: (groups: Group[]) => Group[]): void {
+  store.groups = change(store.groups);
+  void locked(async () => storage.setItem(KEY, change(withFavorites(await storage.getItem<Group[]>(KEY)))));
 }
 
 export const label = (g: Group) => (g.id === FAV ? `★ ${g.name}` : g.name);
@@ -77,8 +79,8 @@ export function memberKey(g: Group, ch: { id: string | null; name: string }): st
 }
 
 export function setMember(groupId: string, ch: ChannelRef, on: boolean): void {
-  saveGroups(
-    store.groups.map((g) => {
+  changeGroups((groups) =>
+    groups.map((g) => {
       if (g.id !== groupId) return g;
       const channels = { ...g.channels };
       const key = memberKey(g, ch);
@@ -97,10 +99,10 @@ export function isDuplicateName(name: string, exceptId: string | null): boolean 
 /** Appends a group; returns its id. */
 export function createGroup(name: string, channels: Record<string, string> = {}): string {
   const id = crypto.randomUUID();
-  saveGroups([...store.groups, { id, name: name.trim(), channels }]);
+  changeGroups((groups) => [...groups, { id, name: name.trim(), channels }]);
   return id;
 }
 
 export function updateGroup(id: string, patch: Partial<Omit<Group, 'id'>>): void {
-  saveGroups(store.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  changeGroups((groups) => groups.map((g) => (g.id === id ? { ...g, ...patch } : g)));
 }

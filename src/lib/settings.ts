@@ -1,4 +1,5 @@
 import { storage } from '#imports';
+import { locked } from './locked';
 import { DEFAULT_THEME, normalizeThemeConfig, type ThemeConfig } from '../features/theme/themes';
 
 /**
@@ -78,25 +79,15 @@ const withDefaults = <K extends keyof FeatureConfig>(id: K, v: FeatureConfig[K] 
 export const getConfig = async <K extends keyof FeatureConfig>(id: K) =>
   withDefaults(id, await storage.getItem<FeatureConfig[K]>(cfgKey(id)));
 
-/**
- * Read-modify-write updates run one at a time: two quick clicks would otherwise both start from the
- * same stored value, and the second write would undo the first.
- */
-let updates: Promise<unknown> = Promise.resolve();
-const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
-  const run = updates.then(fn);
-  updates = run.catch(() => {});
-  return run;
-};
-
 /** Merges `patch` into the stored config; resolves to the result. */
 export const updateConfig = <K extends keyof FeatureConfig>(id: K, patch: Partial<FeatureConfig[K]>) =>
-  inTurn(async () => {
+  locked(async () => {
     const next = { ...(await getConfig(id)), ...patch };
     await setConfig(id, next);
     return next;
   });
 
+/** Replaces the whole config; use `updateConfig` to change part of one. */
 export const setConfig = <K extends keyof FeatureConfig>(id: K, value: FeatureConfig[K]) =>
   storage.setItem(cfgKey(id), value);
 
@@ -111,7 +102,7 @@ export const getFlags = async (): Promise<FeatureFlags> => ({
 });
 
 export const setFlag = (id: keyof FeatureFlags, on: boolean): Promise<void> =>
-  inTurn(async () => storage.setItem(FLAGS_KEY, { ...(await getFlags()), [id]: on }));
+  locked(async () => storage.setItem(FLAGS_KEY, { ...(await getFlags()), [id]: on }));
 
 /** Every switch's state, whenever one changes here or in another Helm page. */
 export const watchFlags = (cb: (flags: FeatureFlags) => void): (() => void) =>

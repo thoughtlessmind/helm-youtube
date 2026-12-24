@@ -19,7 +19,8 @@
 
 import type { Feature } from '../lib/features';
 import { storage } from '#imports';
-import { getConfig, setConfig, watchConfig } from '../lib/settings';
+import { locked } from '../lib/locked';
+import { getConfig, updateConfig, watchConfig } from '../lib/settings';
 import { getWatchChannel, type ChannelRef } from '../lib/yt/video';
 import { createHost, icon, openPopover } from '../lib/yt/ui';
 import { initials } from '../lib/format';
@@ -116,10 +117,11 @@ const feature: Feature = {
     const saveChannel = (rate: number) => {
       const ch = perChannel();
       if (!ch) return;
-      map = { ...map };
-      if (rate === cfg.rate) delete map[ch.id];
-      else map[ch.id] = rate;
-      void storage.setItem<SpeedMap>(STORAGE_KEY, map);
+      const drop = rate === cfg.rate;
+      if (drop ? !(ch.id in map) : map[ch.id] === rate) return;
+      const put = ({ [ch.id]: _, ...rest }: SpeedMap): SpeedMap => (drop ? rest : { ...rest, [ch.id]: rate });
+      map = put(map);
+      void locked(async () => storage.setItem(STORAGE_KEY, put((await storage.getItem<SpeedMap>(STORAGE_KEY)) ?? {})));
     };
 
     // --- player UI ---------------------------------------------------------
@@ -206,7 +208,7 @@ const feature: Feature = {
           const next = stepFrom(cfg.rate, d);
           if (next != null) {
             cfg = { ...cfg, rate: next };
-            void setConfig('playback-speed', cfg);
+            void updateConfig('playback-speed', { rate: next });
           }
         }
       }
