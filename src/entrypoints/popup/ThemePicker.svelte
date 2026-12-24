@@ -20,7 +20,7 @@
   const name = `theme-${Math.random().toString(36).slice(2, 8)}`;
 </script>
 
-<div class="themes" role="radiogroup" aria-label={label}>
+<div class="themes slider" role="radiogroup" aria-label={label}>
   {#each cards as t (t.id)}
     <label class="theme">
       <input type="radio" {name} checked={selected === t.id} onchange={() => onpick(t.id)} />
@@ -64,6 +64,16 @@
   }
   .theme:has(input:checked) {
     box-shadow: inset 0 0 0 2px var(--text);
+  }
+  @supports (anchor-scope: --on) {
+    .theme:has(input:checked) {
+      box-shadow: none;
+    }
+    .themes::before {
+      z-index: 1;
+      border-radius: 14px;
+      box-shadow: inset 0 0 0 2px var(--text);
+    }
   }
   .theme:has(input:focus-visible) {
     outline: 2px solid var(--focus);

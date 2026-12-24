@@ -7,7 +7,7 @@
 
 <button class="tile" class:on role="switch" aria-checked={on} title={f.desc} {onclick} onpointerenter={onpoint} onfocus={onpoint}>
   <span class="cue">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon}></path></svg>
+    <svg class="draw" class:on viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon} pathLength="1"></path></svg>
     <span class="knob" aria-hidden="true"></span>
   </span>
   <span class="name">{f.name}</span>
@@ -25,7 +25,7 @@
     background: var(--s1);
     color: var(--muted);
     text-align: left;
-    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.35s var(--spring);
   }
   .tile:hover {
     background: var(--s2);
@@ -63,7 +63,7 @@
     height: 12px;
     border-radius: 50%;
     background: var(--knob-off);
-    transition: transform 0.15s ease, background-color 0.15s ease;
+    transition: transform 0.4s var(--spring), background-color 0.15s ease;
   }
   .on .knob {
     background: var(--ctl);

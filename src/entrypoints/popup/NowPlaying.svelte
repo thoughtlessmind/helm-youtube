@@ -2,6 +2,7 @@
   import type { PlayerState } from '../../lib/messages';
   import { thumbUrl } from '../../lib/queue';
   import { fmtClock } from './lib';
+  import PlayIcon from './PlayIcon.svelte';
 
   let {
     st,
@@ -37,6 +38,13 @@
   const dur = $derived(Number.isFinite(st.duration) && st.duration > 0 ? st.duration : 0);
   const pos = $derived(Math.min(scrub ?? st.currentTime, dur || Infinity));
   const pct = $derived(dur ? `${((pos / dur) * 100).toFixed(2)}%` : '0%');
+  /** The bar glides through each 1 s poll; a seek snaps over quickly; a drag follows the hand. */
+  let last = 0;
+  const glide = $derived.by(() => {
+    const by = pos - last;
+    last = pos;
+    return scrub !== null ? '0s' : by >= 0 && by < 4 ? '1s linear' : '0.25s ease-out';
+  });
   const art = $derived(thumbUrl(st.videoId));
 
   /** YouTube's own speed menu; a rate set elsewhere (e.g. 2.5) joins the list so it still shows. */
@@ -45,7 +53,7 @@
 </script>
 
 <section aria-label="Now playing" class="np" class:big>
-  {#if big}<img class="art" src={art} alt="" />{/if}
+  {#if big}{#key art}<img class="art in" src={art} alt="" />{/key}{/if}
   <div class="np-status">
     <span class="eq" class:paused={st.paused} aria-hidden="true"><span></span><span></span><span></span></span>
     <span class:playing={!st.paused}>{st.paused ? 'Paused' : 'Playing'}</span>
@@ -60,18 +68,19 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-9 9"></path><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg>
     </button>
   </div>
-  <div class="video">
+  {#key st.videoId}
+  <div class="video in">
     {#if !big}<img class="art" src={art} alt="" />{/if}
     <div class="text">
       <div class="np-title">{st.title}</div>
       <div class="np-ch">{st.channelName}</div>
     </div>
   </div>
+  {/key}
 
-  <div class="seekwrap">
-    <div class="track"></div>
-    <div class="fill" style:width={pct}></div>
-    <div class="knob" style:left={pct}></div>
+  <div class="seekwrap" style:--at={pct} style:--glide={glide}>
+    <div class="track"><div class="fill"></div></div>
+    <div class="head"><div class="knob"></div></div>
     <input
       type="range"
       min="0"
@@ -97,17 +106,13 @@
     <button class="ib" aria-label="Previous" title="Previous" onclick={onPrev}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6v12L9 12z" fill="currentColor"></path><path d="M6 6v12"></path></svg>
     </button>
-    <button class="ib" aria-label="Back 10 seconds" title="Back 10 seconds" onclick={() => onSeekBy(-10)}>
+    <button class="ib back" aria-label="Back 10 seconds" title="Back 10 seconds" onclick={() => onSeekBy(-10)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"></path><path d="M3.5 4v4.5H8"></path><text x="12.6" y="15.4" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>
     </button>
     <button class="play" aria-label={st.paused ? 'Play' : 'Pause'} onclick={onToggle}>
-      {#if st.paused}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor"></path></svg>
-      {:else}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"></rect><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"></rect></svg>
-      {/if}
+      <PlayIcon paused={st.paused} />
     </button>
-    <button class="ib" aria-label="Forward 10 seconds" title="Forward 10 seconds" onclick={() => onSeekBy(10)}>
+    <button class="ib fwd" aria-label="Forward 10 seconds" title="Forward 10 seconds" onclick={() => onSeekBy(10)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"></path><path d="M20.5 4v4.5H16"></path><text x="11.4" y="15.4" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg>
     </button>
     <button class="ib" aria-label={nextLabel} title={nextLabel} onclick={onNext} disabled={nextDisabled}>
@@ -206,25 +211,32 @@
     display: flex;
     align-items: center;
   }
-  .track,
-  .fill {
-    position: absolute;
-    left: 0;
-    height: 4px;
-    border-radius: 999px;
-  }
   .track {
-    right: 0;
+    position: absolute;
+    inset: 6px 0;
+    border-radius: 999px;
     background: var(--s3);
+    overflow: hidden;
+  }
+  /* Both are as wide as the bar and move by transform, so gliding never lays out the page. */
+  .fill,
+  .head {
+    position: absolute;
+    inset: 0;
+    transform: translateX(var(--at));
+    transition: transform var(--glide);
   }
   .fill {
+    left: -100%;
+    right: 100%;
     background: var(--accent);
   }
   .knob {
     position: absolute;
+    top: 2px;
+    left: -6px;
     width: 12px;
     height: 12px;
-    margin-left: -6px;
     border-radius: 50%;
     background: var(--accent);
     transition: transform 0.15s ease;
@@ -269,6 +281,13 @@
     width: 22px;
     height: 22px;
   }
+  /* The 10 s arrows wind while pressed and spring back. */
+  .back:active svg {
+    transform: rotate(-50deg);
+  }
+  .fwd:active svg {
+    transform: rotate(50deg);
+  }
   .play {
     width: 48px;
     height: 48px;
@@ -278,7 +297,7 @@
     justify-content: center;
     background: var(--ctl);
     color: var(--ctl-on);
-    transition: transform 0.12s ease, opacity 0.15s ease;
+    transition: transform 0.35s var(--spring), opacity 0.15s ease;
   }
   .play:hover {
     opacity: 0.9;
@@ -286,7 +305,7 @@
   .play:active {
     transform: scale(0.94);
   }
-  .play svg {
+  .play :global(svg) {
     width: 24px;
     height: 24px;
   }

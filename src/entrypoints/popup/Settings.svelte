@@ -43,6 +43,14 @@
     CATALOG.find((s) => s.tab === tab)?.tab ?? (location.hash === '#settings' ? 'Tools' : CATALOG[0].tab),
   );
 
+  /** Which way the next section slides in: +1 for a tab further right. */
+  let way = $state(0);
+  function show(next: string) {
+    const at = (t: string) => CATALOG.findIndex((s) => s.tab === t);
+    way = Math.sign(at(next) - at(current));
+    current = next as typeof current;
+  }
+
   async function load() {
     const [f, on, l, groups, notes, ...configs] = await Promise.all([
       getFlags(),
@@ -175,9 +183,9 @@
     <input type="search" placeholder="Search {ALL_FEATURES.length} features" aria-label="Search settings" bind:value={query} />
   </label>
   {#if !q}
-    <nav class="tabs" aria-label="Sections">
+    <nav class="tabs slider" aria-label="Sections">
       {#each CATALOG as s (s.tab)}
-        <button class="tab" aria-pressed={s.tab === current} onclick={() => (current = s.tab)}>{s.tab}</button>
+        <button class="tab" aria-pressed={s.tab === current} onclick={() => show(s.tab)}>{s.tab}</button>
       {/each}
     </nav>
   {/if}
@@ -192,7 +200,7 @@
     {#if ready}
     <div class="groups" class:dim={!enabled}>
       {#each sections as s (s.title)}
-        <section aria-label={s.title}>
+        <section class:slidein={!q} style:--way={way} aria-label={s.title}>
           <div class="sechead">
             {#if q}
               <h2>{s.title}</h2>
@@ -206,15 +214,15 @@
               {@const on = !!flags[f.id]}
               <div class="feat row-line">
                 <label class="fhead">
-                  <svg class="ficon" class:on viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon}></path></svg>
+                  <svg class="ficon draw" class:on viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={f.icon} pathLength="1"></path></svg>
                   <span class="ftext">
                     <span class="fname">{f.name}</span>
                     <span class="fdesc">{f.desc}</span>
                   </span>
                   <input class="sw" type="checkbox" role="switch" checked={on} onchange={() => toggle(f)} />
                 </label>
-                {#if on && f.controls}
-                  <div class="opts">
+                {#if f.controls}
+                  <div class="fold" class:open={on} inert={!on}><div class="opts">
                     {#each f.controls as c, ci (ci)}
                       {#if c.type === 'watch-stats'}
                         <div class="kv"><span class="muted">Today</span><strong>{fmtMin(minutesOn(log, new Date()))}</strong></div>
@@ -259,7 +267,7 @@
                       {:else if c.type === 'select'}
                         <div>
                           <span class="olab" id="{f.id}-{c.key}">{c.label}</span>
-                          <div class="seg" role="group" aria-labelledby="{f.id}-{c.key}">
+                          <div class="seg slider" role="group" aria-labelledby="{f.id}-{c.key}">
                             {#each c.options as o (o.value)}
                               <button aria-pressed={o.value === val(f, c.key)} onclick={() => setOpt(f, c.key, o.value)}>{o.label}</button>
                             {/each}
@@ -311,7 +319,7 @@
                         </div>
                       {/if}
                     {/each}
-                  </div>
+                  </div></div>
                 {/if}
               </div>
             {/each}
@@ -393,7 +401,28 @@
     border-radius: 2px;
     background: var(--text);
   }
+  @supports (anchor-scope: --on) {
+    .tab[aria-pressed='true']::after {
+      display: none;
+    }
+    .tabs::before {
+      top: auto;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--text);
+    }
+  }
+  @keyframes slidein {
+    from {
+      transform: translateX(calc(var(--way) * 28px));
+      opacity: 0;
+    }
+  }
+  .slidein {
+    animation: slidein 0.3s var(--ease);
+  }
   .body {
+    overflow-x: hidden;
     padding: 0 12px 16px;
   }
   .body .sechead {
@@ -454,15 +483,35 @@
   .fhead .sw {
     margin-top: 1px;
   }
-  .opts {
+  /* Options unfold under their switch: a grid row can go from 0 to its content's height. */
+  .fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition: grid-template-rows 0.3s var(--ease), margin 0.3s var(--ease), opacity 0.2s ease, visibility 0.3s;
+  }
+  .fold.open {
+    grid-template-rows: 1fr;
     margin-top: 12px;
-    padding: 12px;
+    opacity: 1;
+    visibility: visible;
+  }
+  .opts {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 12px;
     border-radius: 14px;
     background: var(--s2);
     display: flex;
     flex-direction: column;
     gap: 12px;
     font-size: 13px;
+  }
+  /* The flex gap around these is the panel's top and bottom padding; real padding would show while folded. */
+  .opts::before,
+  .opts::after {
+    content: '';
   }
   .chk {
     display: flex;

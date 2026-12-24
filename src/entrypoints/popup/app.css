@@ -37,6 +37,9 @@
   --ctl: var(--text);
   --ctl-on: var(--bg);
   --focus: var(--accent);
+  /* Motion: --ease for things that travel, --spring (a small overshoot) for things you flip. */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: linear(0, 0.36 10%, 0.78 20%, 1.03 32%, 1.08 40%, 1.03 54%, 0.99 70%, 1);
 }
 
 @media (prefers-color-scheme: light) {
@@ -130,6 +133,8 @@ button:disabled {
   flex-direction: column;
   overflow: hidden;
   position: relative;
+  background: var(--bg);
+  view-transition-name: page;
 }
 .scroll {
   flex-grow: 1;
@@ -269,7 +274,14 @@ button:disabled {
   height: 16px;
   border-radius: 50%;
   background: var(--knob-off);
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.4s var(--spring), width 0.15s ease, background-color 0.15s ease;
+}
+/* The knob leans into the press. */
+.sw:active::after {
+  width: 20px;
+}
+.sw:checked:active::after {
+  transform: translateX(10px);
 }
 .sw:checked {
   background: var(--ctl);
@@ -557,6 +569,11 @@ button:disabled {
     transition: none !important;
     animation: none !important;
   }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   .eq span {
     transform: scaleY(0.7);
   }
@@ -636,4 +653,131 @@ button:disabled {
   text-align: center;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* ---- Motion. All CSS; the reduced-motion block above turns it off. ---- */
+
+@keyframes rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+/* A block that turns up while the popup is open. */
+.in {
+  animation: rise 0.3s var(--ease) backwards;
+}
+/* On open (main.ts sets .intro, the first page change drops it) the blocks arrive one after another. */
+.intro .page > * {
+  animation: rise 0.35s var(--ease) backwards;
+}
+.intro .page > :nth-child(3) {
+  animation-delay: 0.04s;
+}
+.intro .page > :nth-child(n + 4) {
+  animation-delay: 0.08s;
+}
+
+/* Page changes push sideways: deeper comes from the right, back from the left (App sets data-nav). */
+@keyframes push-in {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+@keyframes push-out {
+  to {
+    transform: translateX(var(--to));
+    opacity: var(--dim);
+  }
+}
+/* Only the page underneath dims; the one on top stays solid. */
+:root {
+  --from: 100%;
+  --to: -30%;
+  --dim: 0.3;
+}
+:root[data-nav='back'] {
+  --from: -30%;
+  --to: 100%;
+  --dim: 1;
+}
+/* Clicks land on the new page right away. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(page) {
+  overflow: clip;
+}
+::view-transition-old(page),
+::view-transition-new(page) {
+  mix-blend-mode: normal;
+  animation: push-out 0.3s var(--ease) both;
+}
+::view-transition-new(page) {
+  animation-name: push-in;
+}
+[data-nav='back']::view-transition-old(page) {
+  z-index: 1;
+}
+
+/*
+ * One highlight that slides to the chosen item of .slider, whatever its size: the item is a CSS
+ * anchor and ::before is pinned to it. Chrome < 131 has no anchor-scope and keeps each item's own.
+ */
+@supports (anchor-scope: --on) {
+  .slider {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --on;
+  }
+  .slider > :is([aria-pressed='true'], [aria-selected='true'], :has(input:checked)) {
+    anchor-name: --on;
+  }
+  .slider::before {
+    content: '';
+    position: absolute;
+    position-anchor: --on;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    pointer-events: none;
+    transition: inset 0.35s var(--ease);
+  }
+  .seg::before {
+    z-index: -1;
+    border-radius: 999px;
+    background: var(--ctl);
+  }
+  .seg.slider button[aria-pressed='true'] {
+    background: none;
+  }
+}
+
+/*
+ * A line icon that redraws itself when .on flips. Offsets 0 and 2 of a "1 on, 1 off" dash both show
+ * the whole line, so only the way between them moves, and nothing plays on open.
+ */
+.draw path {
+  stroke-dasharray: 1 1;
+  transition: stroke-dashoffset 0.6s var(--ease);
+}
+.draw.on path {
+  stroke-dashoffset: 2;
+}
+
+/* Icons lean the way they go. */
+.ib svg,
+.txtbtn svg {
+  transition: transform 0.35s var(--spring);
+}
+.txtbtn:hover svg {
+  transform: translateX(2px);
+}
+.sub .ib:first-child:hover svg {
+  transform: translateX(-2px);
 }

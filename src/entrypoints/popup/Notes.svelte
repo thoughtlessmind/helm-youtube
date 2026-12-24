@@ -6,6 +6,7 @@
   import { videoInfo } from '../../lib/oembed';
   import { pool } from '../../lib/pool';
   import { thumbUrl, watchUrl } from '../../lib/queue';
+  import { glide } from './glide.svelte';
   import { focusTab, youtubeTabs, type Page } from './lib';
 
   let { go }: { go: (p: Page) => void } = $props();
@@ -52,6 +53,10 @@
   );
   const q = $derived(query.trim().toLowerCase());
   const list = $derived(all.filter((n) => !q || `${n.title}\n${n.channelName}\n${n.text}`.toLowerCase().includes(q)));
+
+  let ul = $state<HTMLUListElement>();
+  // Deletes and undo only: a search should just show its results.
+  glide(() => ul, () => all.map((n) => n.videoId));
 
   const fmtDay = (ms: number) => {
     const d = new Date(ms);
@@ -120,9 +125,9 @@
   {/if}
 
   {#if ready}
-    <div class="scroll body" class:undoing={deleted}>
+    <div class="scroll body in" class:undoing={deleted}>
       {#if list.length}
-        <ul>
+        <ul bind:this={ul}>
           {#each list as n (n.videoId)}
             {@const name = n.title || 'Untitled video'}
             {@const short = preview(n.text)}
@@ -162,7 +167,7 @@
 
   <div role="status">
     {#if deleted}
-      <div class="undo">
+      <div class="undo in">
         <span>Note deleted</span>
         <button class="txtbtn" bind:this={undoBtn} onclick={undo}>Undo</button>
       </div>

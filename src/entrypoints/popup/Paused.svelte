@@ -5,6 +5,7 @@
   import { thumbUrl, type QueueItem } from '../../lib/queue';
   import type { FeatureFlags } from '../../lib/settings';
   import Mark from './Mark.svelte';
+  import PlayIcon from './PlayIcon.svelte';
   import { fmtClock } from './lib';
 
   /** Main's body while `extensionEnabled` is off. The player bridge still answers, so the mini player works. */
@@ -30,7 +31,7 @@
   const dur = $derived(st && Number.isFinite(st.duration) && st.duration > 0 ? st.duration : 0);
 </script>
 
-<section class="hero scroll" aria-labelledby="paused-title">
+<section class="hero scroll in" aria-labelledby="paused-title">
   <!-- The master switch drawn large and off, the Helm mark as its knob. -->
   <div class="bigsw" aria-hidden="true"><Mark size={52} /></div>
   <h1 id="paused-title">Helm is paused</h1>
@@ -58,11 +59,7 @@
       <span class="m-title">{st.title}</span>
     </div>
     <button class="ib sm" aria-label={st.paused ? 'Play' : 'Pause'} title={st.paused ? 'Play' : 'Pause'} onclick={onToggle}>
-      {#if st.paused}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor"></path></svg>
-      {:else}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"></rect><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"></rect></svg>
-      {/if}
+      <PlayIcon paused={st.paused} />
     </button>
     <button class="ib sm quiet" aria-label="Go to the player tab" title="Go to the player tab" onclick={onGoto}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-9 9"></path><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg>
@@ -96,6 +93,22 @@
     flex-shrink: 0;
     --mk-bg: var(--faint);
     --mk-fg: var(--bg);
+    transition: background-color 0.25s ease;
+  }
+  .bigsw :global(svg) {
+    transition: transform 0.5s var(--spring);
+  }
+  .bigsw :global(svg *) {
+    transition: fill 0.25s ease;
+  }
+  /* Pointing at Resume shows what it does: the switch slides on. */
+  .hero:has(.big:is(:hover, :focus-visible)) .bigsw {
+    background: var(--ctl);
+    --mk-bg: var(--accent);
+    --mk-fg: var(--on-accent);
+  }
+  .hero:has(.big:is(:hover, :focus-visible)) .bigsw :global(svg) {
+    transform: translateX(56px);
   }
   h1 {
     margin: 20px 0 0;

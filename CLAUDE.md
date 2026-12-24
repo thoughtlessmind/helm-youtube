@@ -35,6 +35,10 @@ Only enabled features run `setup()`; disabling calls the teardown. A disabled fe
 - Colors come only from `--yt-sys-color-baseline--*` tokens, so light/dark and the theme presets just work.
 - Svelte components use `<svelte:options css="injected" />` and mount into the host's shadow root. Unmount them in the teardown.
 
+## Popup motion
+
+CSS only, no animation library or `svelte/transition`: the shared pieces (`--ease`, `--spring`, `.in`, `.slider`, `.draw`, page pushes) sit at the end of `popup/app.css`, and `glide()` slides keyed list rows. Animate `transform`/`opacity` where possible, and let the `prefers-reduced-motion` block switch it all off.
+
 ## Storage
 
 Use the wxt `storage` helper (`storage.getItem('sync:…')`, `storage.watch`), never raw `chrome.storage`.
