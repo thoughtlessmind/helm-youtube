@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - **Focus button:** turn Focus mode on from the top of the popup with one click, for 30 minutes, an hour or until you turn it off.
 - Focus mode keeps the side column in YouTube's side-rail layout, where Description and Comments open.

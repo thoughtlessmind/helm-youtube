@@ -408,7 +408,8 @@
   }
   /* Gives way first when the row is crowded. */
   .mini {
-    flex: 0 1 28px;
+    /* Not flex-basis: an empty bar would then add nothing to the button's own width. */
+    width: 28px;
     min-width: 0;
     height: 4px;
     border-radius: 999px;
