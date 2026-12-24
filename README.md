@@ -12,7 +12,7 @@
 Manifest V3 · Chrome 126+ · No account · No tracking
 
 <p align="center">
-  <img src="branding/screenshots/1-themes.png" alt="Helm themes recoloring YouTube Home and watch pages" width="49%">
+  <img src="branding/screenshots/1-themes.png" alt="A YouTube channel in four Helm themes: Forest, Iris, Paper and Nord" width="49%">
   <img src="branding/screenshots/2-custom-rows.png" alt="The Home grid at 4 and at 6 videos per row" width="49%">
   <img src="branding/screenshots/3-queue.png" alt="The queue panel next to a playing video" width="49%">
   <img src="branding/screenshots/4-popup.png" alt="The toolbar popup controlling playback and the queue" width="49%">
@@ -130,6 +130,7 @@ npm run dev            # dev build with hot reload, output in .output/chrome-mv3
 npm run build          # production build (Chrome)
 npm run zip            # build and zip for the Chrome Web Store
 npm run check          # typecheck (TypeScript and Svelte) and theme contrast check
+npm test               # tests for saved data: queue, notes, settings, backup
 ```
 
 After you change the manifest or the service worker, reload the extension in `chrome://extensions`. After a content-script change, reload the YouTube tab.
@@ -156,6 +157,8 @@ src/
 Each feature is a module with a `setup(ctx)` that can return a teardown function. To add a feature, and for the performance rules every feature must follow, see [`CLAUDE.md`](./CLAUDE.md).
 
 Brand assets (icon source, logos, Chrome Web Store promo tiles and screenshots) are in [`branding/`](./branding).
+
+Release notes are in [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Feedback
 
